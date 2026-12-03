@@ -1,24 +1,49 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <!DOCTYPE html>
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>웨딩드레스 투어 기록</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
     --bg: #EDE7E0;
     --dress-fill: #FBF8F4;
     --outline: #8A7A6D;
     --text: #4A3F36;
+    /* 키 컬러 3색 (사용자 지정 팔레트) — 기록 화면의 세 그룹을 색으로 구분한다.
+       형태 = 딥 브라운, 원단 = 토프 그레이, 디테일 = 샌드. 진한 순서라 밝기만으로도 구분된다 */
+    --key-shape: #7A685A;
+    --key-fabric: #AAA297;
+    --key-detail: #E2D2C2;
+    /* 각 그룹의 선택 테두리·강조선용 진한 버전 (흰 칩 위 3:1 이상) */
+    --key-shape-strong: #7A685A;
+    --key-fabric-strong: #7E766B;
+    --key-detail-strong: #94795F;
+    /* 그룹 카드 바탕 (배경에 키 컬러를 옅게 섞은 값) */
+    --key-shape-tint: #E4DCD5;
+    --key-fabric-tint: #E2DED8;
+    --key-detail-tint: #F1E8DF;
+    --accent: #7A685A;
+    --font-sans: "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif;
+    --font-serif: "Gowun Batang", "Noto Serif KR", "Nanum Myeongjo", serif;
+    --figure-line: #5E544C;
+    --hair: #43291B;
+    --hair-line: #7A553D;
   }
   * { box-sizing: border-box; }
   body {
     margin: 0;
     background: var(--bg);
     color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Malgun Gothic", sans-serif;
+    font-family: var(--font-sans);
+    letter-spacing: -0.01em;
+    -webkit-font-smoothing: antialiased;
   }
-  button, input, textarea { font-family: inherit; }
+  button, input, textarea, select { font-family: inherit; letter-spacing: inherit; }
   .dress-outline {
     stroke: var(--outline);
     stroke-width: 1;
@@ -35,11 +60,32 @@
     stroke-width: 0.6;
     opacity: 0.45;
   }
-  .torso-outline {
+  /* 사람 피규어(얼굴·머리·목·어깨·팔) — 드레스 외곽선보다 한 단계 진한 선, 피부는 채우지 않는다 */
+  .figure-skin {
     fill: none;
-    stroke: var(--outline);
-    stroke-width: 0.8;
-    opacity: 0.35;
+    stroke: var(--figure-line);
+    stroke-width: 0.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .figure-detail {
+    fill: none;
+    stroke: var(--figure-line);
+    stroke-width: 0.9;
+    stroke-linecap: round;
+    opacity: 0.55;
+  }
+  .figure-hair {
+    fill: var(--hair);
+    stroke: var(--hair);
+    stroke-width: 0.6;
+    stroke-linejoin: round;
+  }
+  .figure-hair-line {
+    fill: none;
+    stroke: var(--hair-line);
+    stroke-width: 0.7;
+    stroke-linecap: round;
   }
   /* 공용 */
   .btn {
@@ -52,7 +98,8 @@
     cursor: pointer;
   }
   .btn.primary {
-    background: var(--outline);
+    background: var(--accent);
+    border-color: var(--accent);
     color: var(--dress-fill);
   }
   .btn:focus-visible, .chip:focus-visible {
@@ -69,8 +116,9 @@
     border-bottom: 1px solid var(--outline);
   }
   .top-bar .title {
-    font-size: 15px;
-    font-weight: 600;
+    font-family: var(--font-serif);
+    font-size: 17px;
+    font-weight: 700;
   }
 
   /* 기록 화면 */
@@ -106,8 +154,12 @@
     margin-bottom: 4px;
   }
   .field-row { display: flex; gap: 8px; }
-  .field-row > .field-group { flex: 1; }
-  input[type="text"], input[type="date"], input[type="number"], textarea {
+  .field-row > .field-group { flex: 1; min-width: 0; }
+  /* 드레스명 · 가격 · 별점을 한 줄에 — 드레스명에 폭을 더 주고 별점 드롭다운은 좁게 고정 */
+  .dress-info-row > .field-group:first-child { flex: 1.6; }
+  .dress-info-row > .rating-group { flex: 0 0 112px; }
+  .rating-group select { padding: 8px 4px 8px 8px; letter-spacing: -1px; }
+  input[type="text"], input[type="date"], input[type="number"], textarea, select {
     width: 100%;
     font-size: 14px;
     padding: 8px 10px;
@@ -186,17 +238,42 @@
     border: 1px solid var(--outline);
   }
   /* 기록 화면의 칩 구간을 3그룹(형태/원단/디테일)으로 나눠 시각적으로 분리한다 (사용자 요청) */
+  /* 기록 그룹 = 키 컬러 카드. 위쪽 색 띠(제목)로 그룹을 구분하고, 카드 바탕·선택된 칩
+     테두리·섹션 제목 앞 점까지 같은 키 컬러로 맞춘다 (사용자 요청: 카테고리마다 구분이 잘 가게) */
   .record-group {
-    padding-top: 18px;
-    margin-top: 18px;
-    border-top: 1px solid var(--outline);
+    --g: var(--key-shape); --g-strong: var(--key-shape-strong); --g-tint: var(--key-shape-tint); --g-on: var(--dress-fill);
+    margin-top: 16px;
+    border-radius: 14px;
+    background: var(--g-tint);
+    border: 1px solid var(--g);
+    overflow: hidden;
   }
-  .record-group:first-child { padding-top: 0; margin-top: 0; border-top: none; }
+  .record-group.group-fabric { --g: var(--key-fabric); --g-strong: var(--key-fabric-strong); --g-tint: var(--key-fabric-tint); --g-on: #2E2620; }
+  .record-group.group-detail { --g: var(--key-detail); --g-strong: var(--key-detail-strong); --g-tint: var(--key-detail-tint); --g-on: var(--text); }
   .record-group-title {
-    font-size: 15px;
+    font-family: var(--font-serif);
+    font-size: 16px;
     font-weight: 700;
-    margin-bottom: 2px;
+    color: var(--g-on);
+    background: var(--g);
+    padding: 9px 14px;
   }
+  .record-group-body { padding: 2px 12px 12px; }
+  .record-group .section-title { display: flex; align-items: center; gap: 6px; }
+  .record-group .section-title::before {
+    content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--g-strong); flex-shrink: 0;
+  }
+  .record-group .chip { background: #ffffff8c; }
+  .record-group .chip.selected { border-color: var(--g-strong); background: #ffffffe6; }
+  .memo-section { margin-top: 18px; }
+  .memo-title {
+    display: block;
+    font-family: var(--font-serif);
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  .memo-section textarea { min-height: 96px; }
   .collapsible-header {
     display: flex;
     align-items: center;
@@ -219,8 +296,9 @@
     margin: 0;
   }
   .shop-group-title {
-    font-size: 13px;
-    font-weight: 600;
+    font-family: var(--font-serif);
+    font-size: 14px;
+    font-weight: 700;
     padding: 14px 12px 4px;
   }
   .fitting-item {
@@ -308,6 +386,23 @@
     padding-left: 12px;
   }
   .compare-table tr.row-same td { opacity: 0.45; }
+  .compare-table th .cat-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  /* 한국어가 단어 중간("레이/스")에서 끊기지 않도록 띄어쓰기 단위로만 줄바꿈한다 */
+  .compare-table th, .compare-table td, .compare-dress-label { word-break: keep-all; overflow-wrap: break-word; }
+  /* 기록 화면 상단 바 — 뒤로가기와 행동 버튼을 모바일에서도 한 줄에 둔다 (두 줄로 쌓이면
+     드레스 미리보기 자리가 줄어든다는 피드백) */
+  .top-bar.compact { flex-wrap: nowrap; }
+  .top-bar.compact .top-bar-actions { flex-wrap: nowrap; }
+  .top-bar.compact .btn { white-space: nowrap; }
+  @media (max-width: 480px) {
+    .top-bar.compact { gap: 6px; padding: 8px 10px; }
+    .top-bar.compact .top-bar-actions { gap: 6px; }
+    .top-bar.compact .btn { padding: 7px 10px; font-size: 13px; }
+    .compare-table { font-size: 12px; }
+    .compare-table th { width: 60px; padding-left: 8px; font-size: 11.5px; }
+    .compare-table th, .compare-table td { padding: 8px 4px; }
+    .compare-dress-label { font-size: 11.5px; }
+  }
   .compare-table tr.row-diff td { font-weight: 600; }
 
   /* 공유 링크 다이얼로그 */
@@ -329,7 +424,7 @@
     width: 100%;
     max-width: 340px;
   }
-  .modal-title { font-size: 15px; font-weight: 600; margin-bottom: 12px; }
+  .modal-title { font-family: var(--font-serif); font-size: 16px; font-weight: 700; margin-bottom: 12px; }
   .modal-checkbox-row {
     display: flex;
     align-items: center;
@@ -341,6 +436,27 @@
   .modal-link-box { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
   .modal-link-box input { flex: 1 1 160px; font-size: 12px; padding: 6px 8px; }
   .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+  /* AI 이미지 시트 — 프롬프트 · 사진 보고 다듬기 · 바로 열기를 한 곳에 모은다. 상단 바에는
+     버튼 하나("AI 이미지")만 두어 화면이 복잡해지지 않게 한다 */
+  .ai-sheet { max-width: 460px; max-height: calc(100vh - 40px); overflow-y: auto; }
+  .ai-sheet textarea { min-height: 150px; font-size: 12.5px; line-height: 1.5; }
+  .ai-sheet .ai-sub { font-size: 12px; opacity: 0.75; margin: -6px 0 10px; }
+  .ai-sheet [hidden] { display: none !important; }
+  .ai-sheet .ai-refine-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 4px; }
+  .ai-sheet .ai-refine-note { font-size: 11.5px; opacity: 0.75; flex: 1 1 140px; }
+  .ai-sheet .ai-label { font-family: var(--font-serif); font-size: 14px; font-weight: 700; margin: 16px 0 8px; }
+  .ai-open-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .ai-open-row a {
+    display: flex; align-items: center; justify-content: center;
+    text-decoration: none; font-weight: 600; text-align: center;
+    background: var(--accent); border-color: var(--accent); color: var(--dress-fill);
+  }
+  .ai-sheet .modal-note { margin: 8px 0 0; }
+  @media (max-width: 480px) {
+    .modal-overlay.ai-overlay { align-items: flex-end; padding: 0; }
+    .ai-sheet { max-width: none; border-radius: 16px 16px 0 0; max-height: 88vh; }
+  }
 
   /* 읽기 전용 공유 뷰 */
   .shared-screen { padding-bottom: 32px; }
@@ -372,23 +488,26 @@
 
 <script>
 // SVG 좌표계 앵커 상수 (SPEC.md §3) — 값/이름 재배열 금지
+// 가슴·허리·골반·무릎·밑단은 참고 일러스트 피규어의 실제 비율에 맞춰 조정했다(가슴 180→164: 겨드랑이
+// 바로 아래, 허리 250→220, 골반 310→285,
+// 무릎 470→455, 밑단 610→615) — 허리가 사람 허리보다 낮으면 다리가 짧아 보이는 문제가 있었다
 const A = {
   centerX: 200,
   neckY:      105,
   shoulderY:  120,
   shoulderL:  140,
   shoulderR:  260,
-  bustY:      180,
+  bustY:      164,
   bustL:      158,
   bustR:      242,
-  waistY:     250,
+  waistY:     220,
   waistL:     168,
   waistR:     232,
-  hipY:       310,
+  hipY:       285,
   hipL:       155,
   hipR:       245,
-  kneeY:      470,
-  hemY:       610,
+  kneeY:      455,
+  hemY:       615,
 };
 
 // 한글 라벨. material/overlay 라벨은 skirt/bodice/sleeve 세 파츠가 공유한다 (SPEC.md §4)
@@ -420,9 +539,9 @@ const LABEL = {
       other: '기타',
     },
     overlay: {
-      embroiderylace: '자수 레이스', chemicallace: '캐미컬 레이스', beads: '비즈',
+      embroiderylace: '자수 레이스', chemicallace: '케미컬 레이스', beads: '비즈',
       pearl: '진주', glitter: '글리터', flower3d: '3D 플라워', applique: '아플리케',
-      none: '없음',
+      none: '없음', sequin: '스팽글', linebeading: '라인 비딩',
     },
     back: {
       vback: '브이백', lowback: '로우백', keyhole: '키홀백', buttons: '단추 장식',
@@ -435,12 +554,12 @@ const LABEL = {
   // AI 이미지 생성 프롬프트 조립 전용 영문 라벨 (SPEC.md §5.3) — 화면에는 노출되지 않는다
   en: {
     silhouette: {
-      aline: 'A-line', ballgown: 'bell-line ball gown', mermaid: 'mermaid', trumpet: 'trumpet',
+      aline: 'A-line', ballgown: 'full ball gown with a dramatically voluminous, wide skirt supported by many tulle layers and a petticoat, flaring out immediately from the natural waist (not a slim A-line)', mermaid: 'mermaid', trumpet: 'trumpet',
       sheath: 'sheath', empire: 'empire', other: 'custom silhouette',
       princess: 'princess line (long vertical seams, flares from the hip)',
     },
     neckline: {
-      sweetheart: 'sweetheart neckline', v: 'V-neck', square: 'square neckline',
+      sweetheart: 'sweetheart neckline', v: 'V-neck — a clean, straight V cut (not a wrap, cross-over, or surplice)', square: 'square neckline',
       halter: 'halter neckline',
       bateau: 'bateau (boat) neckline',
       illusion: 'illusion neckline with a sheer mesh yoke over a straight-across lining',
@@ -457,7 +576,7 @@ const LABEL = {
       puff: 'puff sleeves', other: 'custom sleeves',
       offshoulderplain: 'off-the-shoulder draped sleeve band with a smooth folded finish and no bow, knot, or gathering at center front',
       offshoulderfold: 'off-the-shoulder band with a wide turned-down fold like a portrait/sailor collar, meeting in a V at center front, often with a contrast trim edge',
-      coldshoulder: 'small gathered/ruched puff clusters sitting on the forearm (between elbow and wrist), NOT on the shoulder or upper arm — the shoulder and upper arm/bicep must be completely bare skin, and this is not a long sleeve',
+      coldshoulder: 'cold-shoulder sleeves: small gathered/ruched puff bands wrapped around the middle of the upper arm (between shoulder and elbow) — the shoulders above them are completely bare skin, the forearms are bare, and this is not a long sleeve',
     },
     material: {
       mikado: 'mikado silk', satin: 'satin', crepe: 'crepe', taffeta: 'taffeta',
@@ -467,7 +586,7 @@ const LABEL = {
     overlay: {
       embroiderylace: 'embroidered lace', chemicallace: 'chemical (guipure) lace', beads: 'beading',
       pearl: 'pearl embellishment', glitter: 'glitter', flower3d: '3D floral appliqué',
-      applique: 'lace appliqué', none: 'no overlay',
+      applique: 'lace appliqué', none: 'no overlay', sequin: 'sequins', linebeading: 'linear beaded embroidery',
     },
     back: {
       vback: 'V-back', lowback: 'low back', keyhole: 'keyhole back',
@@ -510,11 +629,14 @@ const SLEEVE_CHIP_ORDER = ['none', 'cap', 'short', 'long', 'puff', 'offshoulderp
 // MATERIAL_ORDER/OVERLAY_ORDER는 인코딩 순서라 재배열 금지, 값 추가는 끝에만 한다. 칩 표시
 // 순서는 파츠별 *_MATERIAL_CHIP_ORDER(오버레이는 공용 OVERLAY_CHIP_ORDER)가 따로 담당한다
 const MATERIAL_ORDER = ['mikado', 'satin', 'crepe', 'taffeta', 'chiffon', 'organza', 'tulle', 'illusiontulle', 'other'];
-const OVERLAY_ORDER = ['embroiderylace', 'chemicallace', 'beads', 'pearl', 'glitter', 'flower3d', 'applique', 'none'];
+// sequin(스팽글)은 나중에 추가한 값 — 인코딩 순서 재배열 금지 규칙 때문에 맨 끝에 붙인다
+const OVERLAY_ORDER = ['embroiderylace', 'chemicallace', 'beads', 'pearl', 'glitter', 'flower3d', 'applique', 'none', 'sequin', 'linebeading'];
 const BODICE_MATERIAL_CHIP_ORDER = ['mikado', 'satin', 'crepe', 'taffeta', 'chiffon', 'organza'];
 const SKIRT_MATERIAL_CHIP_ORDER = ['mikado', 'satin', 'crepe', 'taffeta', 'chiffon', 'tulle', 'organza'];
 const SLEEVE_MATERIAL_CHIP_ORDER = ['illusiontulle', 'tulle', 'organza', 'chiffon', 'satin', 'mikado'];
-const OVERLAY_CHIP_ORDER = OVERLAY_ORDER.slice();
+// 칩 표시 순서는 인코딩 순서와 별개 — 스팽글은 글리터 바로 다음, '없음'은 항상 맨 끝
+// 라인 비딩은 비즈 바로 다음에 둔다 (알갱이 비즈 ↔ 선으로 이어진 비즈를 나란히 비교)
+const OVERLAY_CHIP_ORDER = ['embroiderylace', 'chemicallace', 'beads', 'linebeading', 'pearl', 'glitter', 'sequin', 'flower3d', 'applique', 'none'];
 // 칩 호버 시 보이는 짧은 설명 (사용자 제공 표 그대로) — 화면에는 라벨 텍스트만 보이고,
 // title 속성으로만 노출되는 보조 정보라 LABEL과는 별도로 둔다
 const MATERIAL_DESC = {
@@ -534,10 +656,25 @@ const OVERLAY_DESC = {
   beads: '반짝이는 입체 장식',
   pearl: '은은한 광택 · 클래식한 포인트',
   glitter: '조명에서 반짝이는 펄 효과',
+  sequin: '촘촘한 반짝이 원판 · 화려한 광채',
+  linebeading: '선으로 이어진 비즈 자수 · 흐르는 무늬',
   flower3d: '입체 꽃 장식 · 로맨틱한 분위기',
   applique: '레이스·모티브를 덧붙인 장식',
   none: '장식 없음',
 };
+// 장식 밀도·위치 (사용자 요청 — AI 프롬프트를 더 세세하게). 인코딩 순서라 재배열 금지,
+// 첫 값이 기본값(보통 / 전체에 고르게)이다. 드롭다운 표시 순서는 *_CHOICES가 따로 담당한다
+const DENSITY_ORDER = ['medium', 'sparse', 'dense'];
+const PLACEMENT_ORDER = ['allover', 'waistfade', 'hem'];
+const DENSITY_CHOICES = [['sparse', '은은하게'], ['medium', '보통'], ['dense', '빽빽하게']];
+// 모바일 드롭다운 폭에 맞게 짧게: 허리 쪽 집중 = 허리에 몰리고 아래로 갈수록 옅어짐
+const PLACEMENT_CHOICES = [['allover', '전체 고르게'], ['waistfade', '허리 쪽 집중'], ['hem', '밑단 위주']];
+const DENSITY_LABEL = Object.fromEntries(DENSITY_CHOICES);
+const PLACEMENT_LABEL = Object.fromEntries(PLACEMENT_CHOICES);
+// 그림에서 밀도는 무늬 크기는 그대로 두고 간격으로 보여준다 — 은은하게: 타일 간격을 넓힘,
+// 빽빽하게: 같은 무늬를 반 칸 어긋나게 한 겹 더 깔아 개수를 두 배로 (무늬를 축소하면 오히려
+// 흐릿해 보여서 이 방식으로 바꿨다)
+const DENSITY_SPACING = { sparse: 1.8, medium: 1, dense: 1 };
 // corset(코르셋 백)/plain(특징 없음)은 참고 이미지·요청 기반으로 새로 추가한 것 — 재배열
 // 금지 규칙 때문에 other 뒤에 이어 붙인다
 const BACK_ORDER = ['vback', 'lowback', 'keyhole', 'buttons', 'illusion', 'other', 'corset', 'plain'];
@@ -809,14 +946,18 @@ neckline.v = (A) => {
 neckline.square = (A) => {
   const notchL = A.centerX - 45, notchR = A.centerX + 45;
   const notchY = A.bustY - 10;
+  // 어깨끈 윗변을 수평(shoulderY)으로 두면 피규어의 어깨선(목 쪽으로 갈수록 올라감)보다 아래에
+  // 떠서 끈이 어깨에 안 닿아 보였다 — 끈 윗변을 어깨선을 따라 곡선으로 올려 어깨를 덮게 한다.
+  // 끈 안쪽 끝(notchL/R) 높이 strapTopY는 피규어 어깨선을 잰 값(x=155에서 약 109)에 맞췄다
+  const strapTopY = A.shoulderY - 11.5;
   return {
     strapless: false,
     d: `M ${A.shoulderL} ${A.shoulderY}
-        L ${notchL} ${A.shoulderY}
+        C ${A.shoulderL + 2} ${A.shoulderY - 6} ${notchL - 7} ${strapTopY + 0.5} ${notchL} ${strapTopY}
         L ${notchL} ${notchY}
         L ${notchR} ${notchY}
-        L ${notchR} ${A.shoulderY}
-        L ${A.shoulderR} ${A.shoulderY}`,
+        L ${notchR} ${strapTopY}
+        C ${notchR + 7} ${strapTopY + 0.5} ${A.shoulderR - 2} ${A.shoulderY - 6} ${A.shoulderR} ${A.shoulderY}`,
   };
 };
 
@@ -825,19 +966,25 @@ neckline.square = (A) => {
 // 노출해 표현한다 — 실제로는 안 보이는 부분이지만, 실루엣을 명확히 남기기 위해 정면에
 // 펼쳐 보여주기로 함 (사용자 확인)
 neckline.halter = (A) => {
-  const neckHalf = 9;
-  const frontTopY = A.neckY + 15;
-  const overlayBottomY = frontTopY + 8;
-  const overlayTopY = A.neckY - 18;
+  // 예전엔 목 앞에 둥근 덩어리(overlay)를 얹어 "목 뒤로 넘어가는 끈"을 표현했는데, 사람 피규어로
+  // 바꾸니 목을 감싸지 못하고 턱 아래에 붙은 둥근 판처럼 보였다(사용자 피드백). 피규어 목 폭을
+  // 잰 값(목 중간 y≈92에서 x 185~215, 목 아래쪽으로 갈수록 살짝 넓어짐)에 맞춰, 목을 가로로
+  // 두르는 얇은 칼라 밴드로 바꾸고 앞판 끈이 그 밴드 양 끝으로 올라가 닿게 한다
+  const collarTopY = 91;
+  const collarBotY = 98.5;
+  const topHalf = 15.5;
+  const botHalf = 17;
+  const strapHalf = 13;
   return {
     strapless: true,
     d: `M ${A.bustL} ${A.bustY}
-        Q ${A.centerX - 34} ${A.bustY - 30} ${A.centerX - neckHalf} ${frontTopY}
-        Q ${A.centerX} ${frontTopY - 8} ${A.centerX + neckHalf} ${frontTopY}
-        Q ${A.centerX + 34} ${A.bustY - 30} ${A.bustR} ${A.bustY}`,
-    overlay: `M ${A.centerX - 16} ${overlayBottomY}
-        C ${A.centerX - 16} ${overlayTopY} ${A.centerX + 16} ${overlayTopY} ${A.centerX + 16} ${overlayBottomY}
-        C ${A.centerX + 16} ${overlayBottomY + 14} ${A.centerX - 16} ${overlayBottomY + 14} ${A.centerX - 16} ${overlayBottomY} Z`,
+        Q ${A.centerX - 30} ${A.bustY - 32} ${A.centerX - strapHalf} ${collarBotY}
+        Q ${A.centerX} ${collarBotY + 6} ${A.centerX + strapHalf} ${collarBotY}
+        Q ${A.centerX + 30} ${A.bustY - 32} ${A.bustR} ${A.bustY}`,
+    overlay: `M ${A.centerX - topHalf} ${collarTopY}
+        Q ${A.centerX} ${collarTopY + 4} ${A.centerX + topHalf} ${collarTopY}
+        L ${A.centerX + botHalf} ${collarBotY}
+        Q ${A.centerX} ${collarBotY + 4.5} ${A.centerX - botHalf} ${collarBotY} Z`,
   };
 };
 
@@ -1133,6 +1280,102 @@ sleeve.cap = (A) => ({ d: `${sleevePetal(A, -1, 15, 30, 18, 15)} ${sleevePetal(A
 sleeve.short = (A) => ({ d: `${sleevePetal(A, -1, 8, 75, 20, 11)} ${sleevePetal(A, 1, 8, 75, 20, 11)}` });
 sleeve.long = (A) => ({ d: `${sleevePetal(A, -1, 4, 180, 13, 7)} ${sleevePetal(A, 1, 4, 180, 13, 7)}` });
 sleeve.puff = (A) => ({ d: `${sleevePetal(A, -1, 24, 42, 36, 10)} ${sleevePetal(A, 1, 24, 42, 36, 10)}` });
+// 소매를 피규어 팔 윤곽에 맞춰 그린다. 예전 소매(sleevePetal)는 옛 마네킹 팔 위치 기준이라,
+// 참고 일러스트 피규어로 바꾼 뒤 어깨 바깥으로 떠 보였다(사용자 피드백). 피규어 왼팔의 바깥/안쪽
+// 선을 높이별로 잰 표(드레스 좌표계)를 따라가며, 팔 두께에 여유(pad)만 더해 소매를 감싼다.
+// 오른쪽은 centerX 기준으로 뒤집어 그린다
+const ARM_PROFILE = [
+  // [y, 바깥선 x, 안쪽선 x(겨드랑이 아래부터)]
+  [126, 140.6, null], [136, 140.4, null], [152, 140.4, null], [160, 140.5, 161.3],
+  [168, 140.4, 160.8], [176, 140.0, 160.0], [184, 139.8, 159.4], [192, 139.8, 158.0],
+  [200, 139.1, 157.3], [208, 138.0, 156.5], [216, 136.3, 156.5], [224, 134.3, 155.2],
+  [232, 133.5, 153.8], [240, 133.5, 152.4], [248, 133.1, 150.3], [256, 132.8, 148.2],
+  [264, 132.8, 146.1], [272, 132.8, 144.0], [280, 132.1, 142.6], [288, 131.5, 142.6],
+  [296, 130.0, 143.3], [304, 128.5, 143.3],
+];
+function armAt(y, col) {
+  const rows = ARM_PROFILE.filter((r) => r[col] !== null);
+  if (y <= rows[0][0]) return rows[0][col];
+  for (let i = 1; i < rows.length; i++) {
+    if (y <= rows[i][0]) {
+      const [y0, y1] = [rows[i - 1][0], rows[i][0]];
+      const t = (y - y0) / (y1 - y0);
+      return rows[i - 1][col] + (rows[i][col] - rows[i - 1][col]) * t;
+    }
+  }
+  return rows[rows.length - 1][col];
+}
+// 점 목록을 중점 기준 2차 곡선으로 이어 부드러운 path 조각으로 만든다 (첫 점은 이미 그려진 상태)
+function smoothThrough(pts) {
+  let d = '';
+  for (let i = 1; i < pts.length - 1; i++) {
+    const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2;
+    d += ` Q ${pts[i][0].toFixed(1)} ${pts[i][1].toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)}`;
+  }
+  const last = pts[pts.length - 1];
+  return d + ` L ${last[0].toFixed(1)} ${last[1].toFixed(1)}`;
+}
+function mirrorX(d, cx) {
+  return d.replace(/(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)/g, (m, x, y) => `${+(2 * cx - x).toFixed(1)} ${y}`);
+}
+// opts: endY(소매 끝 높이), outPad/inPad(팔 바깥/안쪽 여유), flare(끝으로 갈수록 바깥으로 벌어짐),
+// puff(가운데가 부푸는 정도), capOnly(겨드랑이 아래로 안 내려가는 캡소매)
+function fittedSleeve(A, opts) {
+  const { endY, outPad = 2.5, inPad = 2, flare = 0, puff = 0, capOnly = false } = opts;
+  const topY = A.shoulderY - 2;
+  const span = endY - topY;
+  const bump = (y) => puff * Math.sin(Math.PI * Math.min(1, Math.max(0, (y - topY) / span)));
+  const outer = [];
+  for (let y = A.shoulderY + 6; y < endY; y += 8) {
+    const t = (y - topY) / span;
+    outer.push([armAt(y, 1) - outPad - flare * t * t - bump(y), y]);
+  }
+  outer.push([armAt(endY, 1) - outPad - flare - bump(endY) * 0.3, endY]);
+  let d = `M ${A.shoulderL + 3} ${topY}
+      Q ${A.shoulderL - outPad - 2} ${topY} ${outer[0][0]} ${outer[0][1]}`;
+  d += smoothThrough([outer[0], ...outer.slice(1)]);
+  if (capOnly) {
+    // 캡소매: 소매 끝에서 겨드랑이 쪽 진동선으로 비스듬히 올라가 닫는다
+    d += ` Q ${armAt(endY, 1) + 8} ${endY + 3} ${A.shoulderL + 17} ${endY - 2}`;
+    d += ` Q ${A.shoulderL + 12} ${topY + 12} ${A.shoulderL + 3} ${topY} Z`;
+    return d;
+  }
+  const innerEnd = [armAt(endY, 2) + inPad + bump(endY) * 0.3 * 0.4, endY];
+  d += ` Q ${(outer[outer.length - 1][0] + innerEnd[0]) / 2} ${endY + 3} ${innerEnd[0].toFixed(1)} ${endY}`;
+  const inner = [innerEnd];
+  for (let y = endY - 8; y > 164; y -= 8) inner.push([armAt(y, 2) + inPad + bump(y) * 0.35, y]);
+  inner.push([armAt(164, 2) + inPad, 164]);
+  d += smoothThrough(inner);
+  // 겨드랑이에서 진동선을 따라 어깨 위 시작점으로 돌아간다
+  d += ` Q ${A.shoulderL + 17} ${topY + 18} ${A.shoulderL + 3} ${topY} Z`;
+  return d;
+}
+function pairSleeve(A, opts) {
+  const left = fittedSleeve(A, opts);
+  return { d: `${left} ${mirrorX(left, A.centerX)}` };
+}
+sleeve.cap = (A) => pairSleeve(A, { endY: 150, outPad: 3, flare: 6, capOnly: true });
+sleeve.short = (A) => pairSleeve(A, { endY: 196, outPad: 3, inPad: 2.5, flare: 3 });
+sleeve.long = (A) => pairSleeve(A, { endY: 300, outPad: 2.5, inPad: 2 });
+sleeve.puff = (A) => pairSleeve(A, { endY: 176, outPad: 2.5, inPad: 2, puff: 11 });
+sleeve.detachable = sleeve.long;
+// 콜드숄더 소매 — 어깨는 드러내고 위팔 가운데(어깨~팔꿈치 사이)에 개더진 퍼프 밴드를 두른다
+// (사용자 선택: 위팔 가운데 시안). 예전엔 팔뚝(팔꿈치~손목)에 있었는데 손목 근처처럼 보여서 옮겼다.
+// 퍼프 폭은 피규어 팔 윤곽(ARM_PROFILE)에 맞춰 팔보다 양쪽 6씩만 넓게 잡는다
+function coldPuff(A, yc, extra) {
+  const outer = armAt(yc, 1), inner = armAt(yc, 2);
+  const x0 = outer - extra, width = (inner + extra) - x0, bw = width / 3;
+  const top = yc - 10, mid = yc, bot = yc + 10;
+  const left = `M ${x0} ${mid}
+      Q ${x0 + bw * 0.5} ${top} ${x0 + bw} ${mid}
+      Q ${x0 + bw * 1.5} ${top} ${x0 + bw * 2} ${mid}
+      Q ${x0 + bw * 2.5} ${top} ${x0 + bw * 3} ${mid}
+      Q ${x0 + bw * 2.5} ${bot} ${x0 + bw * 1.5} ${bot + 3}
+      Q ${x0 + bw * 0.5} ${bot} ${x0} ${mid} Z`;
+  return { d: `${left} ${mirrorX(left, A.centerX)}` };
+}
+sleeve.coldshoulder = (A) => coldPuff(A, 186, 6);
+
 // 새 도형을 그리지 않고 기본값(none, 즉 민소매)을 재사용한다 (SPEC.md §3.4, §4 기본값)
 sleeve.other = sleeve.none;
 // detachable(탈부착소매)은 칩 목록/인코딩 배열에서는 뺐지만, 이미 저장한 기존 기록이
@@ -1140,36 +1383,6 @@ sleeve.other = sleeve.none;
 // 기존 기록 호환을 위해 긴소매 모양으로라도 안전하게 렌더링되게 남겨둔다
 sleeve.detachable = sleeve.long;
 
-// 콜드숄더 소매 — 처음엔 "어깨 아래 컷아웃 + 팔뚝까지 이어지는 긴소매"로 만들었는데,
-// 참고 사진을 다시 보니 반대였다: 어깨 위에만 개더(주름)진 퍼프가 뭉쳐 있고 그 아래
-// 위팔·팔뚝은 전부 맨살로 남는 형태. 퍼프소매(sleeve.puff)처럼 하나의 큰 풍선이 아니라,
-// 작은 퍼프 3개가 어깨선을 따라 겹쳐서 개더진 질감을 낸다 (사용자 확인)
-sleeve.coldshoulder = (A) => {
-  // 겹치는 타원 3개를 각자 닫힌 subpath로 그렸더니, 채우기는 하나로 합쳐져도 테두리
-  // 선(stroke)은 타원마다 따로 그려져서 도넛/링 여러 개가 겹친 것처럼 보였다 — 하나의
-  // 연속된 경로(개더 파도 모양)로 다시 그려서 외곽선이 한 번만 매끄럽게 그려지게 했다.
-  // 어깨/위팔이 아니라 팔뚝 쪽에 와야 한다는 피드백 — 팔꿈치(shoulderY+110)와 손목
-  // (shoulderY+190) 사이, 팔뚝 중간쯤에 오도록 내렸다. 그 높이의 팔 중심선(armBase 기준
-  // 어깨~팔꿈치~손목을 잇는 선형 보간)에 맞춰 x좌표도 함께 안쪽으로 당겨준다
-  const dropY = 144;
-  const puffCluster = (shoulderX) => {
-    const side = shoulderX < A.centerX ? -1 : 1;
-    const width = 36;
-    const bumpW = width / 3;
-    const armCenterX = shoulderX + side * 5.5; // 팔뚝 높이의 팔 중심선 x
-    const x0 = armCenterX - width / 2;
-    const topY = A.shoulderY - 6 + dropY;
-    const midY = A.shoulderY + 6 + dropY;
-    const botY = A.shoulderY + 18 + dropY;
-    return `M ${x0} ${midY}
-        Q ${x0 + bumpW * 0.5} ${topY} ${x0 + bumpW} ${midY}
-        Q ${x0 + bumpW * 1.5} ${topY} ${x0 + bumpW * 2} ${midY}
-        Q ${x0 + bumpW * 2.5} ${topY} ${x0 + bumpW * 3} ${midY}
-        Q ${x0 + bumpW * 2.5} ${botY} ${x0 + bumpW * 1.5} ${botY + 4}
-        Q ${x0 + bumpW * 0.5} ${botY} ${x0} ${midY} Z`;
-  };
-  return { d: `${puffCluster(A.shoulderL)} ${puffCluster(A.shoulderR)}` };
-};
 
 // 오프숄더 밴드 소매 — 팔 위를 가로지르는 넓은 밴드가 어깨 바깥까지 뻗는 모양(참고 이미지
 // 기준). 다른 소매처럼 어깨점에서 아래로 늘어지는 게 아니라, 어깨점을 가로질러 좌우로
@@ -1259,6 +1472,10 @@ const OVERLAY_TILE = {
   pearl: { size: 32, html: '<circle cx="16" cy="16" r="2.4" fill="#00000018"/><circle cx="15" cy="15" r="0.9" fill="#ffffffb0"/>' },
   glitter: { size: 16, html: '<circle cx="3" cy="4" r="0.5" fill="#00000030"/><circle cx="11" cy="2" r="0.4" fill="#00000024"/><circle cx="7" cy="9" r="0.5" fill="#00000030"/><circle cx="13" cy="12" r="0.4" fill="#00000020"/><circle cx="2" cy="13" r="0.4" fill="#00000024"/>' },
   flower3d: { size: 40, html: '<g transform="translate(20,20)" fill="none" stroke="#00000030" stroke-width="1"><circle r="3" cx="0" cy="-5"/><circle r="3" cx="4.8" cy="-1.5"/><circle r="3" cx="3" cy="4"/><circle r="3" cx="-3" cy="4"/><circle r="3" cx="-4.8" cy="-1.5"/></g><circle cx="20" cy="20" r="1.2" fill="#00000030"/>' },
+  // 라인 비딩 — 짧은 비즈 알갱이를 점선처럼 이어 사선으로 흐르는 깃털 줄기 + 양옆 잔가지
+  linebeading: { size: 24, html: '<g fill="none" stroke="#00000026" stroke-width="0.9" stroke-linecap="round" stroke-dasharray="1.4 1"><path d="M3 23 Q8 14 15 3"/><path d="M7 16 L4 12"/><path d="M10 11 L7 7"/><path d="M9 15 L13 14"/><path d="M12 9 L16 9"/><path d="M17 24 Q20 19 23 14"/></g><circle cx="15" cy="3" r="0.8" fill="#00000020"/>' },
+  // 스팽글 — 글리터(아주 작은 점)보다 크고 비즈(드문드문 한 알)보다 촘촘한 작은 원판 + 하이라이트
+  sequin: { size: 14, html: '<circle cx="3" cy="4" r="1.3" fill="#00000020"/><circle cx="2.6" cy="3.6" r="0.45" fill="#ffffffb0"/><circle cx="10" cy="3" r="1.3" fill="#0000001c"/><circle cx="9.6" cy="2.6" r="0.45" fill="#ffffffb0"/><circle cx="7" cy="9" r="1.3" fill="#00000020"/><circle cx="6.6" cy="8.6" r="0.45" fill="#ffffffb0"/><circle cx="12.5" cy="12" r="1.1" fill="#0000001a"/><circle cx="2" cy="12.5" r="1.1" fill="#0000001a"/>' },
   applique: { size: 46, html: '<path d="M23 10 C30 14 30 26 23 32 C16 26 16 14 23 10 Z" fill="none" stroke="#00000030" stroke-width="1.2"/><circle cx="23" cy="21" r="1.4" fill="#00000024"/>' },
 };
 
@@ -1285,50 +1502,24 @@ function registerOverlayPattern(svgNS, defs, overlayId) {
   return registerPatternFromTile(svgNS, defs, OVERLAY_TILE, overlayId, 'ovl');
 }
 
-// 모든 넥라인 밑에 깔리는 기본 마네킹(목~어깨~가슴 상단) 윤곽선. 넥라인 도형이 단독으로는
-// 허공에 뜬 것처럼 어색해 보이는 문제를, 각 넥라인을 손질하는 대신 공통 배경 실루엣을 깔아
-// 해결한다 — 보디스가 그 위를 덮으므로 네크라인이 파인 부분에서만 드러난다
-function torsoBase(A) {
-  const neckHalf = 10;
-  const neckTopY = A.neckY - 22;
-  const tuckY = A.shoulderY - 10;
-  const waistInY = A.bustY + 10;
-  // 어깨 아래에서 가슴 폭보다도 더 좁게 들어가는 지점 — 어깨선(shoulderL/R)은 그대로 두되
-  // 그 아래를 확 좁혀서, 넓적한 사각 몸통이 아니라 잘록한 실루엣으로 보이게 한다
-  const waistInHalf = (A.bustR - A.bustL) / 2 - 10;
-  return `M ${A.centerX - neckHalf} ${neckTopY}
-      L ${A.centerX - neckHalf} ${tuckY}
-      Q ${A.centerX - neckHalf - 6} ${A.shoulderY - 4} ${A.shoulderL} ${A.shoulderY}
-      Q ${A.shoulderL + 6} ${A.bustY - 5} ${A.centerX - waistInHalf} ${waistInY}
-      L ${A.centerX + waistInHalf} ${waistInY}
-      Q ${A.shoulderR - 6} ${A.bustY - 5} ${A.shoulderR} ${A.shoulderY}
-      Q ${A.centerX + neckHalf + 6} ${A.shoulderY - 4} ${A.centerX + neckHalf} ${tuckY}
-      L ${A.centerX + neckHalf} ${neckTopY}
-      Q ${A.centerX} ${neckTopY - 6} ${A.centerX - neckHalf} ${neckTopY} Z`;
-}
-
-// 마네킹 팔 — torsoBase만으로는 어깨 아래가 허전해 보이고, 특히 소매가 두께 없이 평면적으로
-// 보인다는 피드백에 따라 팔 범위까지 마네킹을 늘린다. 어깨점(A.shoulderL/R)에서 시작해
-// 팔꿈치 근처에서 살짝 안쪽으로, 손목(대략 엉덩이 높이)에서 다시 살짝 바깥으로 나가는
-// 자연스러운 팔 자세를 원통형 두께로 표현한다
-function armBase(A, side) {
-  const shoulderX = side === -1 ? A.shoulderL : A.shoulderR;
-  const cuffHalf = 5;
-  const elbowY = A.shoulderY + 110;
-  const wristY = A.shoulderY + 190;
-  const elbowX = shoulderX + side * 4;
-  const wristX = shoulderX + side * 7;
-  const botOuter = wristX + side * cuffHalf;
-  const botInner = wristX - side * cuffHalf;
-  // 어깨점에서 폭 없이 한 점으로 시작해(topHalf 없음) 곧바로 팔뚝으로 부풀린다 — 폭을 두면
-  // 스퀘어넥/브이넥처럼 스트랩이 좁은 넥라인에서 스트랩과 팔 사이에 삼각형 틈이 보였다.
-  // 옷에 비해 마네킹이 두꺼워 보인다는 피드백에 따라 팔 두께 자체를 전체적으로 가늘게 줄임
-  return `M ${shoulderX} ${A.shoulderY}
-      C ${shoulderX + side * 8} ${A.shoulderY + 25} ${elbowX + side * (cuffHalf + 3)} ${elbowY - 20} ${elbowX + side * cuffHalf} ${elbowY}
-      C ${elbowX + side * (cuffHalf - 1)} ${elbowY + 25} ${botOuter} ${wristY - 25} ${botOuter} ${wristY}
-      L ${botInner} ${wristY}
-      C ${elbowX - side * (cuffHalf - 1)} ${wristY - 25} ${elbowX - side * cuffHalf} ${elbowY + 25} ${elbowX - side * cuffHalf} ${elbowY}
-      C ${elbowX - side * (cuffHalf + 3)} ${elbowY - 20} ${shoulderX - side * 6} ${A.shoulderY + 25} ${shoulderX} ${A.shoulderY} Z`;
+// 사람 피규어 — 사용자가 준 참고 일러스트(정면/뒷모습)를 그대로 잘라 넣었다. 정면은 머리~손끝과
+// 치마 밑으로 보이는 발목·발까지, 뒷모습은 머리~허리. 몸통·다리 선은 드레스 밖으로 비치지 않게 지우고, 머리카락은 원래 색, 윤곽선은
+// #5E544C로 바꾼 투명 PNG다. 어깨 바깥선이 드레스 어깨점(shoulderL/R)에 오도록 0.7배로 맞췄고,
+// 이 배율에서 팔 위치가 긴소매·캡소매·반팔 도형과 그대로 겹친다. 드레스보다 먼저 그려 맨 뒤에 깔린다
+const FIGURE_IMG = {
+  front: { x: 118.45, y: -2.5, w: 162.4, h: 655.2, src: 'data:image/png;base64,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' },
+  back: { x: 118.8, y: -2.5, w: 162.4, h: 348.6, src: 'data:image/png;base64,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' },
+};
+function appendFigure(svgNS, svg, A, view) {
+  const f = FIGURE_IMG[view === 'back' ? 'back' : 'front'];
+  const img = document.createElementNS(svgNS, 'image');
+  img.setAttribute('href', f.src);
+  img.setAttribute('x', f.x);
+  img.setAttribute('y', f.y);
+  img.setAttribute('width', f.w);
+  img.setAttribute('height', f.h);
+  img.setAttribute('preserveAspectRatio', 'none');
+  svg.appendChild(img);
 }
 
 // 트레인(허리 라인/뒷모습과 함께 §10에서 "그림에 반영 안 함"이었다가, 눌러도 차이가
@@ -1418,21 +1609,71 @@ BACK_SHAPE.plain = (A) => ({
 // 두 겹) — 오버레이 패턴은 배경이 투명해서 밑에 깐 원단/앞서 쌓인 오버레이가 무늬 사이로
 // 비쳐 보인다. 반환하는 material fill url은 다른 곳(예: 홀터 계열의 목 뒤 접힘 조각)에서
 // 같은 원단으로 재사용할 때 쓴다
-function appendMaterialOverlayPath(svgNS, defs, svg, d, materialId, overlayIds, extraClass) {
+// opts.density(은은하게/보통/빽빽하게)는 장식 무늬 타일 크기로, opts.placement(스커트 전용 —
+// 허리 쪽 집중/밑단 위주)는 위아래로 옅어지는 마스크로 그림에 보여준다
+function buildPlacementMask(svgNS, defs, placement) {
+  if (!placement || placement === 'allover') return null;
+  texturePatternCounter += 1;
+  const gid = `plc-g-${texturePatternCounter}`, mid = `plc-m-${texturePatternCounter}`;
+  const stops = placement === 'waistfade'
+    ? [[0, 1], [0.3, 0.7], [0.65, 0.15], [1, 0]]
+    : [[0, 0], [0.4, 0.15], [0.7, 0.6], [1, 1]];
+  const grad = document.createElementNS(svgNS, 'linearGradient');
+  grad.setAttribute('id', gid);
+  grad.setAttribute('x1', '0'); grad.setAttribute('y1', '0');
+  grad.setAttribute('x2', '0'); grad.setAttribute('y2', '1');
+  stops.forEach(([offset, opacity]) => {
+    const s = document.createElementNS(svgNS, 'stop');
+    s.setAttribute('offset', offset);
+    s.setAttribute('stop-color', '#ffffff');
+    s.setAttribute('stop-opacity', opacity);
+    grad.appendChild(s);
+  });
+  defs.appendChild(grad);
+  const mask = document.createElementNS(svgNS, 'mask');
+  mask.setAttribute('id', mid);
+  mask.setAttribute('maskContentUnits', 'objectBoundingBox');
+  const r = document.createElementNS(svgNS, 'rect');
+  r.setAttribute('width', '1'); r.setAttribute('height', '1');
+  r.setAttribute('fill', `url(#${gid})`);
+  mask.appendChild(r);
+  defs.appendChild(mask);
+  return `url(#${mid})`;
+}
+
+function appendMaterialOverlayPath(svgNS, defs, svg, d, materialId, overlayIds, extraClass, opts) {
+  const { density = 'medium', placement = 'allover' } = opts || {};
   const materialFillUrl = registerMaterialPattern(svgNS, defs, materialId);
   const p = document.createElementNS(svgNS, 'path');
   p.setAttribute('d', d);
   p.setAttribute('fill', materialFillUrl);
   p.setAttribute('class', 'dress-outline' + (extraClass ? ' ' + extraClass : ''));
   svg.appendChild(p);
-  (overlayIds || []).forEach((overlayId) => {
-    if (!overlayId || overlayId === 'none') return;
-    const overlayFillUrl = registerOverlayPattern(svgNS, defs, overlayId);
+  const spacing = DENSITY_SPACING[density] || 1;
+  const maskUrl = (overlayIds || []).some((id) => id && id !== 'none') ? buildPlacementMask(svgNS, defs, placement) : null;
+  const addLayer = (fillUrl) => {
     const op = document.createElementNS(svgNS, 'path');
     op.setAttribute('d', d);
-    op.setAttribute('fill', overlayFillUrl);
-    op.setAttribute('class', 'dress-outline');
+    op.setAttribute('fill', fillUrl);
+    // 장식 겹에는 외곽선을 그리지 않는다 — 위치 마스크로 옅어질 때 외곽선까지 사라지면 어색하다
+    op.setAttribute('stroke', 'none');
+    if (maskUrl) op.setAttribute('mask', maskUrl);
     svg.appendChild(op);
+  };
+  (overlayIds || []).forEach((overlayId) => {
+    if (!overlayId || overlayId === 'none') return;
+    const size = OVERLAY_TILE[overlayId].size;
+    const fillUrl = registerOverlayPattern(svgNS, defs, overlayId);
+    if (spacing !== 1) {
+      defs.lastChild.setAttribute('width', size * spacing);
+      defs.lastChild.setAttribute('height', size * spacing);
+    }
+    addLayer(fillUrl);
+    if (density === 'dense') {
+      const extraUrl = registerOverlayPattern(svgNS, defs, overlayId);
+      defs.lastChild.setAttribute('patternTransform', `translate(${size / 2} ${size / 2})`);
+      addLayer(extraUrl);
+    }
   });
   return materialFillUrl;
 }
@@ -1440,14 +1681,12 @@ function appendMaterialOverlayPath(svgNS, defs, svg, d, materialId, overlayIds, 
 function buildBackViewSvg(backId, bodiceMaterialId, bodiceOverlayIds) {
   const svgNS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(svgNS, 'svg');
-  svg.setAttribute('viewBox', '110 90 180 220');
+  // 사람 피규어의 머리까지 보이도록 위쪽을 넓혔다 (머리~허리)
+  svg.setAttribute('viewBox', '110 -4 180 314');
   const defs = document.createElementNS(svgNS, 'defs');
   svg.appendChild(defs);
 
-  const torso = document.createElementNS(svgNS, 'path');
-  torso.setAttribute('d', torsoBase(A));
-  torso.setAttribute('class', 'torso-outline');
-  svg.appendChild(torso);
+  appendFigure(svgNS, svg, A, 'back');
 
   const shapeFn = BACK_SHAPE[backId] || BACK_SHAPE.vback;
   const { d: topD, detailLines } = shapeFn(A);
@@ -1490,7 +1729,8 @@ function buildBackViewSvg(backId, bodiceMaterialId, bodiceOverlayIds) {
 function buildFullDressSvg(silhouetteId, necklineId, sleeveId, textures, trainId) {
   const svgNS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(svgNS, 'svg');
-  svg.setAttribute('viewBox', '0 0 400 700');
+  // 피규어 머리 꼭대기(y≈-2.5)가 잘리지 않도록 위쪽을 6만큼 더 보여준다
+  svg.setAttribute('viewBox', '0 -6 400 706');
 
   const defs = document.createElementNS(svgNS, 'defs');
   svg.appendChild(defs);
@@ -1498,27 +1738,18 @@ function buildFullDressSvg(silhouetteId, necklineId, sleeveId, textures, trainId
   const { d: skirtD, waistY, foldLines } = silhouette[silhouetteId](A);
   const { d: bodiceD, detailLines: bodiceDetailLines, overlay: bodiceFoldOverlay, mesh: bodiceMesh } = buildBodice(A, necklineId, waistY, sleeveId);
 
-  // 0. 마네킹 베이스 — 넥라인/보디스보다 먼저 그려서 항상 맨 뒤에 깔린다 (팔까지 포함)
-  const torsoPath = document.createElementNS(svgNS, 'path');
-  torsoPath.setAttribute('d', torsoBase(A));
-  torsoPath.setAttribute('class', 'torso-outline');
-  svg.appendChild(torsoPath);
-  [-1, 1].forEach((side) => {
-    const armPath = document.createElementNS(svgNS, 'path');
-    armPath.setAttribute('d', armBase(A, side));
-    armPath.setAttribute('class', 'torso-outline');
-    svg.appendChild(armPath);
-  });
+  // 0. 사람 피규어(얼굴·머리·목·어깨·팔) — 드레스보다 먼저 그려서 항상 맨 뒤에 깔린다
+  appendFigure(svgNS, svg, A, 'front');
 
   // 트레인 — 스커트보다 먼저 그려서 헴 라인 옆/아래로만 살짝 드러나게 한다. 스커트 원단을 그대로 쓴다
   const trainD = buildTrainPath(A, trainId);
   if (trainD) {
-    appendMaterialOverlayPath(svgNS, defs, svg, trainD, textures.skirtMaterial, textures.skirtOverlays);
+    appendMaterialOverlayPath(svgNS, defs, svg, trainD, textures.skirtMaterial, textures.skirtOverlays, '', { density: textures.skirtDensity });
   }
 
   // 1. 스커트, 2. 보디스 (렌더 순서 SPEC.md §3.3)
-  appendMaterialOverlayPath(svgNS, defs, svg, skirtD, textures.skirtMaterial, textures.skirtOverlays, silhouetteId === 'other' ? 'other' : '');
-  const bodiceFillUrl = appendMaterialOverlayPath(svgNS, defs, svg, bodiceD, textures.bodiceMaterial, textures.bodiceOverlays, necklineId === 'other' ? 'other' : '');
+  appendMaterialOverlayPath(svgNS, defs, svg, skirtD, textures.skirtMaterial, textures.skirtOverlays, silhouetteId === 'other' ? 'other' : '', { density: textures.skirtDensity, placement: textures.skirtPlacement });
+  const bodiceFillUrl = appendMaterialOverlayPath(svgNS, defs, svg, bodiceD, textures.bodiceMaterial, textures.bodiceOverlays, necklineId === 'other' ? 'other' : '', { density: textures.bodiceDensity });
 
   // 스커트/보디스 위에 얇은 강조선을 얹는다 — 실루엣이 통짜 도형처럼 안 보이게 하거나
   // (스커트 주름선) 트위스트홀터처럼 채운 도형만으로는 안 보이는 디테일을 보여주기 위한
@@ -1554,7 +1785,7 @@ function buildFullDressSvg(silhouetteId, necklineId, sleeveId, textures, trainId
   // 3. 소매
   const { d: sleeveD, detailLines: sleeveDetailLines } = sleeve[sleeveId](A);
   if (sleeveD) {
-    appendMaterialOverlayPath(svgNS, defs, svg, sleeveD, textures.sleeveMaterial, textures.sleeveOverlays, sleeveId === 'other' ? 'other' : '');
+    appendMaterialOverlayPath(svgNS, defs, svg, sleeveD, textures.sleeveMaterial, textures.sleeveOverlays, sleeveId === 'other' ? 'other' : '', { density: textures.sleeveDensity });
   }
   // 오프숄더 폴드칼라처럼, 채운 도형만으로는 안 보이는 접힘선 등의 순수 장식용 강조선
   (sleeveDetailLines || []).forEach((d) => {
@@ -1668,6 +1899,14 @@ function ensureOverlayArrays(sketch) {
   });
 }
 
+// 장식 밀도·위치는 나중에 생긴 칸이라 예전 기록·공유에는 없다 — 기본값(보통/전체에 고르게)으로 채운다
+function ensureDensity(sketch) {
+  ['skirtDensity', 'bodiceDensity', 'sleeveDensity'].forEach((k) => {
+    if (!DENSITY_ORDER.includes(sketch[k])) sketch[k] = 'medium';
+  });
+  if (!PLACEMENT_ORDER.includes(sketch.skirtPlacement)) sketch.skirtPlacement = 'allover';
+}
+
 function loadStore() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -1680,6 +1919,7 @@ function loadStore() {
       ensureTextureRef(f.sketch);
       ensureMaterialOverlay(f.sketch);
       ensureOverlayArrays(f.sketch);
+      ensureDensity(f.sketch);
     });
     return store;
   } catch (e) {
@@ -1710,6 +1950,7 @@ let state = {
   compareSelection: [], // 비교 선택된 fitting id, 최대 3개
   shared: null, // URL 해시로 들어온 읽기 전용 공유 데이터 { items: [...] }
   shareDialog: null, // 공유 링크 다이얼로그 열림 상태 { mode, fittingIds, includeShopName, ... }
+  aiSheet: null, // AI 이미지 시트 열림 상태 { text, base, refined, refining }
 };
 
 function todayStr() {
@@ -1724,6 +1965,7 @@ function defaultSketch() {
     skirtMaterial: 'satin', skirtOverlays: [],
     bodiceMaterial: 'satin', bodiceOverlays: [],
     sleeveMaterial: 'satin', sleeveOverlays: [],
+    skirtDensity: 'medium', bodiceDensity: 'medium', sleeveDensity: 'medium', skirtPlacement: 'allover',
     textureRef: {
       skirt: { note: '', image: null },
       bodice: { note: '', image: null },
@@ -1762,6 +2004,7 @@ function openFitting(id) {
 
 // 매장명/방문일은 다음 기록에 자동 승계된다 (같은 매장에서 연속으로 여러 벌을 보므로, SPEC.md §6.2)
 function backToList() {
+  state.aiSheet = null;
   if (state.current) {
     state.lastShopName = state.current.shopName;
     state.lastVisitedAt = state.current.visitedAt;
@@ -1828,6 +2071,9 @@ function render() {
   } else {
     app.appendChild(buildListScreen());
   }
+  if (state.aiSheet && state.view === 'record' && state.current) {
+    app.appendChild(buildAiSheet());
+  }
   if (state.shareDialog) {
     app.appendChild(buildShareDialog());
   }
@@ -1845,6 +2091,8 @@ function buildPreviewSvg(sketch) {
       skirtMaterial: sketch.skirtMaterial, skirtOverlays: sketch.skirtOverlays,
       bodiceMaterial: sketch.bodiceMaterial, bodiceOverlays: sketch.bodiceOverlays,
       sleeveMaterial: sketch.sleeveMaterial, sleeveOverlays: sketch.sleeveOverlays,
+      skirtDensity: sketch.skirtDensity, bodiceDensity: sketch.bodiceDensity,
+      sleeveDensity: sketch.sleeveDensity, skirtPlacement: sketch.skirtPlacement,
     },
     sketch.train,
   );
@@ -1855,7 +2103,7 @@ function buildRecordScreen() {
   wrap.className = 'record-screen';
 
   const topBar = document.createElement('div');
-  topBar.className = 'top-bar';
+  topBar.className = 'top-bar compact';
   const backBtn = document.createElement('button');
   backBtn.type = 'button';
   backBtn.className = 'btn';
@@ -1869,7 +2117,8 @@ function buildRecordScreen() {
   const shareBtn = document.createElement('button');
   shareBtn.type = 'button';
   shareBtn.className = 'btn';
-  shareBtn.textContent = '링크 공유';
+  shareBtn.textContent = '공유';
+  shareBtn.setAttribute('aria-label', '링크 공유');
   shareBtn.addEventListener('click', () => shareSingleFitting(state.current));
   actions.appendChild(shareBtn);
   const exportBtn = document.createElement('button');
@@ -1881,9 +2130,9 @@ function buildRecordScreen() {
   const aiPromptBtn = document.createElement('button');
   aiPromptBtn.type = 'button';
   aiPromptBtn.className = 'btn';
-  aiPromptBtn.textContent = 'AI 프롬프트 복사';
-  aiPromptBtn.setAttribute('aria-label', '이 스케치를 설명하는 이미지 생성 AI 프롬프트를 영문으로 복사');
-  aiPromptBtn.addEventListener('click', () => handleCopyAiPrompt(state.current.sketch, aiPromptBtn));
+  aiPromptBtn.textContent = 'AI 이미지';
+  aiPromptBtn.setAttribute('aria-label', 'AI 이미지 만들기 — 프롬프트 확인·다듬기, ChatGPT·Flow·Grok 바로 열기');
+  aiPromptBtn.addEventListener('click', openAiSheet);
   actions.appendChild(aiPromptBtn);
   topBar.appendChild(actions);
   wrap.appendChild(topBar);
@@ -1929,40 +2178,41 @@ function buildShopFields() {
 function buildDressInfoFields() {
   const wrap = document.createElement('div');
   const row = document.createElement('div');
-  row.className = 'field-row';
+  row.className = 'field-row dress-info-row';
   row.appendChild(buildTextField('드레스명(선택)', state.current.dressName, (v) => updateCurrentField('dressName', v)));
   row.appendChild(buildTextField(
-    '가격(원, 선택)', state.current.priceKrw,
+    '가격(원)', state.current.priceKrw,
     (v) => updateCurrentField('priceKrw', v === '' ? null : Number(v)),
     'number',
   ));
+  // 별점 드롭다운도 같은 줄에 둬서 세로 공간을 아낀다
+  row.appendChild(buildRatingField());
   wrap.appendChild(row);
-  wrap.appendChild(buildRatingField());
   return wrap;
 }
 
 function buildRatingField() {
+  // 별점은 칩 5개가 한 줄을 넘게 차지해서, 공간을 줄이려고 드롭다운으로 바꿨다 (사용자 요청)
   const group = document.createElement('div');
-  group.className = 'field-group';
+  group.className = 'field-group rating-group';
   const label = document.createElement('label');
   label.textContent = '별점';
+  label.htmlFor = 'rating-select';
   group.appendChild(label);
 
-  const row = document.createElement('div');
-  row.className = 'chip-row';
-  [1, 2, 3, 4, 5].forEach((n) => {
-    const chip = document.createElement('button');
-    chip.type = 'button';
-    chip.className = 'chip text-only' + (state.current.rating === n ? ' selected' : '');
-    chip.textContent = '★'.repeat(n);
-    chip.setAttribute('aria-label', `별점 ${n}`);
-    chip.addEventListener('click', () => {
-      updateCurrentField('rating', state.current.rating === n ? null : n);
-      render();
-    });
-    row.appendChild(chip);
+  const select = document.createElement('select');
+  select.id = 'rating-select';
+  [['', '선택 안 함'], [1, '★'], [2, '★★'], [3, '★★★'], [4, '★★★★'], [5, '★★★★★']].forEach(([value, text]) => {
+    const opt = document.createElement('option');
+    opt.value = value;
+    opt.textContent = text;
+    if ((state.current.rating || '') === value) opt.selected = true;
+    select.appendChild(opt);
   });
-  group.appendChild(row);
+  select.addEventListener('change', (e) => {
+    updateCurrentField('rating', e.target.value ? Number(e.target.value) : null);
+  });
+  group.appendChild(select);
   return group;
 }
 
@@ -2195,7 +2445,7 @@ const VISUAL_CATEGORIES = [
     key: 'neckline', order: NECKLINE_CHIP_ORDER, title: '넥라인',
     thumb: (id) => {
       const svg = buildFullDressSvg('aline', id, 'none', DEFAULT_THUMB_TEXTURES, 'none');
-      svg.setAttribute('viewBox', '120 80 160 130');
+      svg.setAttribute('viewBox', '110 -2 180 212');
       return svg;
     },
   },
@@ -2238,14 +2488,18 @@ const ATTR_CATEGORIES = [
 ];
 
 // 칩 구간이 다닥다닥 붙어 보인다는 요청으로, 큰 그룹 제목 + 구분선으로 시각적으로 나눈다
-function buildRecordGroup(groupTitle, children) {
+// groupKey: 'shape' | 'fabric' | 'detail' — 그룹마다 키 컬러가 달라진다
+function buildRecordGroup(groupTitle, children, groupKey) {
   const group = document.createElement('div');
-  group.className = 'record-group';
+  group.className = `record-group group-${groupKey || 'shape'}`;
   const heading = document.createElement('div');
   heading.className = 'record-group-title';
   heading.textContent = groupTitle;
   group.appendChild(heading);
-  children.forEach((child) => group.appendChild(child));
+  const body = document.createElement('div');
+  body.className = 'record-group-body';
+  children.forEach((child) => body.appendChild(child));
+  group.appendChild(body);
   return group;
 }
 
@@ -2259,7 +2513,7 @@ function buildSketchSections() {
       (id) => updateSketchField(key, id), thumb,
       sketch.custom[key], (v) => updateCustomText(key, v),
     ),
-  )));
+  ), 'shape'));
 
   // 파츠별로 원단(소재)과 오버레이(장식)를 따로 고른다 (사용자 요청) — 참고 메모+이미지
   // (textureRef)로 목록에 없는 원단을 자유롭게 남길 수 있어서, 원단의 "기타" 칩은 굳이
@@ -2282,9 +2536,10 @@ function buildSketchSections() {
       sketch.custom[overlayCat.key], (v) => updateCustomText(overlayCat.key, v),
       OVERLAY_DESC,
     ));
+    if ((sketch[overlayCat.key] || []).length) materialChildren.push(buildOverlayDetailRow(refKey));
     materialChildren.push(buildTextureRefBlock(refKey));
   });
-  wrap.appendChild(buildRecordGroup('원단 · 오버레이', materialChildren));
+  wrap.appendChild(buildRecordGroup('원단 · 장식', materialChildren, 'fabric'));
 
   const attrChildren = [];
   ATTR_CATEGORIES.forEach(({ key, order, title, thumb, desc }) => {
@@ -2298,9 +2553,44 @@ function buildSketchSections() {
     // 소매처럼 참고 메모+이미지를 남길 수 있게 한다 (사용자 요청)
     if (key === 'back') attrChildren.push(buildTextureRefBlock('back'));
   });
-  wrap.appendChild(buildRecordGroup('뒷모습 · 트레인', attrChildren));
+  wrap.appendChild(buildRecordGroup('뒷모습 · 트레인', attrChildren, 'detail'));
 
   return wrap;
+}
+
+// 장식 밀도(+스커트는 장식 위치) 드롭다운 한 줄. 장식을 하나 이상 골랐을 때만 보인다 —
+// AI 프롬프트에 "얼마나 촘촘히, 어디에" 붙었는지를 세세하게 넣기 위한 항목 (사용자 요청)
+function buildSelectField(labelText, choices, value, onChange) {
+  const group = document.createElement('div');
+  group.className = 'field-group';
+  const label = document.createElement('label');
+  label.textContent = labelText;
+  group.appendChild(label);
+  const select = document.createElement('select');
+  choices.forEach(([v, text]) => {
+    const opt = document.createElement('option');
+    opt.value = v;
+    opt.textContent = text;
+    if (v === value) opt.selected = true;
+    select.appendChild(opt);
+  });
+  select.addEventListener('change', (e) => onChange(e.target.value));
+  group.appendChild(select);
+  return group;
+}
+
+function buildOverlayDetailRow(refKey) {
+  const sketch = state.current.sketch;
+  const row = document.createElement('div');
+  row.className = 'field-row overlay-detail-row';
+  const densityKey = `${refKey}Density`;
+  row.appendChild(buildSelectField('장식 밀도', DENSITY_CHOICES, sketch[densityKey] || 'medium',
+    (v) => updateSketchField(densityKey, v)));
+  if (refKey === 'skirt') {
+    row.appendChild(buildSelectField('장식 위치', PLACEMENT_CHOICES, sketch.skirtPlacement || 'allover',
+      (v) => updateSketchField('skirtPlacement', v)));
+  }
+  return row;
 }
 
 // 매장에서는 대개 건너뛰는 항목이라 접어둔다 (SPEC.md §6.2)
@@ -2325,9 +2615,21 @@ function buildCollapsibleField(key, title, value, onInput) {
   return wrap;
 }
 
+// 메모는 접지 않고 항상 펼쳐 둔다 (사용자 요청 — 예전엔 접어 두는 구조였다)
 function buildNotesSections() {
   const wrap = document.createElement('div');
-  wrap.appendChild(buildCollapsibleField('memo', '메모', state.current.memo, (v) => updateCurrentField('memo', v)));
+  wrap.className = 'memo-section';
+  const header = document.createElement('label');
+  header.className = 'memo-title';
+  header.textContent = '메모';
+  header.htmlFor = 'memo-textarea';
+  wrap.appendChild(header);
+  const textarea = document.createElement('textarea');
+  textarea.id = 'memo-textarea';
+  textarea.placeholder = '피팅 느낌, 사이즈, 수선 여부, 상담 내용 등';
+  textarea.value = state.current.memo || '';
+  textarea.addEventListener('input', (e) => updateCurrentField('memo', e.target.value));
+  wrap.appendChild(textarea);
   return wrap;
 }
 
@@ -2607,7 +2909,7 @@ function importJson(file) {
       const incoming = JSON.parse(reader.result);
       const existingIds = new Set(state.store.fittings.map((f) => f.id));
       const merged = (incoming.fittings || []).filter((f) => !existingIds.has(f.id));
-      merged.forEach((f) => { ensureTextureRef(f.sketch); ensureMaterialOverlay(f.sketch); ensureOverlayArrays(f.sketch); });
+      merged.forEach((f) => { ensureTextureRef(f.sketch); ensureMaterialOverlay(f.sketch); ensureOverlayArrays(f.sketch); ensureDensity(f.sketch); });
       state.store.fittings = state.store.fittings.concat(merged);
       persistStore();
       render();
@@ -2628,7 +2930,7 @@ function buildCompareScreen() {
     .filter(Boolean);
 
   const topBar = document.createElement('div');
-  topBar.className = 'top-bar';
+  topBar.className = 'top-bar compact';
   const backBtn = document.createElement('button');
   backBtn.type = 'button';
   backBtn.className = 'btn';
@@ -2682,7 +2984,13 @@ function materialOverlayLabel(sketch, materialKey, overlaysKey) {
   const overlayIds = sketch[overlaysKey] || [];
   if (!overlayIds.length) return materialLabel;
   const overlayLabels = overlayIds.map((id) => LABEL.ko.overlay[id]).join(', ');
-  return `${materialLabel} · ${overlayLabels}`;
+  // 밀도/위치는 기본값(보통/전체에 고르게)이 아닐 때만 괄호로 덧붙인다
+  const part = materialKey.replace('Material', '');
+  const extras = [];
+  const density = sketch[`${part}Density`];
+  if (density && density !== 'medium') extras.push(DENSITY_LABEL[density]);
+  if (part === 'skirt' && sketch.skirtPlacement && sketch.skirtPlacement !== 'allover') extras.push(PLACEMENT_LABEL[sketch.skirtPlacement]);
+  return `${materialLabel} · ${overlayLabels}${extras.length ? ` (${extras.join(', ')})` : ''}`;
 }
 
 const COMPARE_ROWS = [
@@ -2690,29 +2998,36 @@ const COMPARE_ROWS = [
   { label: '드레스명', get: (f) => f.dressName || '-' },
   { label: '가격', get: (f) => (f.priceKrw ? `${f.priceKrw.toLocaleString()}원` : '-') },
   { label: '별점', get: (f) => (f.rating ? '★'.repeat(f.rating) : '-') },
-  { label: '실루엣', get: (f) => LABEL.ko.silhouette[f.sketch.silhouette] },
-  { label: '넥라인', get: (f) => LABEL.ko.neckline[f.sketch.neckline] },
-  { label: '소매', get: (f) => LABEL.ko.sleeve[f.sketch.sleeve] },
-  { label: '스커트 원단', get: (f) => materialOverlayLabel(f.sketch, 'skirtMaterial', 'skirtOverlays') },
-  { label: '보디스 원단', get: (f) => materialOverlayLabel(f.sketch, 'bodiceMaterial', 'bodiceOverlays') },
-  { label: '소매 원단', get: (f) => materialOverlayLabel(f.sketch, 'sleeveMaterial', 'sleeveOverlays') },
-  { label: '뒷모습', get: (f) => LABEL.ko.back[f.sketch.back] },
-  { label: '트레인', get: (f) => LABEL.ko.train[f.sketch.train] },
+  { label: '실루엣', get: (f) => LABEL.ko.silhouette[f.sketch.silhouette], cat: 'shape' },
+  { label: '넥라인', get: (f) => LABEL.ko.neckline[f.sketch.neckline], cat: 'shape' },
+  { label: '소매', get: (f) => LABEL.ko.sleeve[f.sketch.sleeve], cat: 'shape' },
+  { label: '스커트 원단', get: (f) => materialOverlayLabel(f.sketch, 'skirtMaterial', 'skirtOverlays'), cat: 'fabric' },
+  { label: '보디스 원단', get: (f) => materialOverlayLabel(f.sketch, 'bodiceMaterial', 'bodiceOverlays'), cat: 'fabric' },
+  { label: '소매 원단', get: (f) => materialOverlayLabel(f.sketch, 'sleeveMaterial', 'sleeveOverlays'), cat: 'fabric' },
+  { label: '뒷모습', get: (f) => LABEL.ko.back[f.sketch.back], cat: 'detail' },
+  { label: '트레인', get: (f) => LABEL.ko.train[f.sketch.train], cat: 'detail' },
 ];
 
 function buildCompareTable(fittings) {
   const table = document.createElement('table');
   table.className = 'compare-table';
 
-  COMPARE_ROWS.forEach(({ label, get }) => {
+  COMPARE_ROWS.forEach(({ label, get, cat }) => {
     const values = fittings.map(get);
     const allSame = values.every((v) => v === values[0]);
 
     const tr = document.createElement('tr');
     tr.className = allSame ? 'row-same' : 'row-diff';
 
+    // 기록 화면과 같은 키 컬러 점으로 형태 / 원단 / 디테일 행을 구분한다
     const th = document.createElement('th');
-    th.textContent = label;
+    if (cat) {
+      const dot = document.createElement('span');
+      dot.className = 'cat-dot';
+      dot.style.background = `var(--key-${cat}-strong)`;
+      th.appendChild(dot);
+    }
+    th.appendChild(document.createTextNode(label));
     tr.appendChild(th);
 
     values.forEach((v) => {
@@ -2746,7 +3061,10 @@ const EXPORT_SVG_STYLE = `
   .dress-outline.other { stroke-dasharray: 4 3; }
   .mesh-overlay { stroke-dasharray: 2 2; }
   .fold-line { fill: none; stroke: #8A7A6D; stroke-width: 0.6; opacity: 0.45; }
-  .torso-outline { fill: none; stroke: #8A7A6D; stroke-width: 0.8; opacity: 0.35; }
+  .figure-skin { fill: none; stroke: #5E544C; stroke-width: 0.9; stroke-linecap: round; stroke-linejoin: round; }
+  .figure-detail { fill: none; stroke: #5E544C; stroke-width: 0.9; stroke-linecap: round; opacity: 0.55; }
+  .figure-hair { fill: #43291B; stroke: #43291B; stroke-width: 0.6; stroke-linejoin: round; }
+  .figure-hair-line { fill: none; stroke: #7A553D; stroke-width: 0.7; stroke-linecap: round; }
 `;
 
 // svg를 지정한 픽셀 크기로 래스터화하기 위해 width/height를 박아 직렬화한다
@@ -2801,7 +3119,9 @@ function textureRefPartsWithContent(textureRef) {
 
 const REF_IMG_SIZE = 64;
 const REF_NOTE_LINE_H = 13;
-const REF_NOTE_FONT = '11px sans-serif';
+const CANVAS_SANS = '"Noto Sans KR", sans-serif';
+const CANVAS_SERIF = '"Gowun Batang", serif';
+const REF_NOTE_FONT = `11px ${CANVAS_SANS}`;
 
 // 파츠 하나(라벨+이미지+메모)가 실제로 차지할 높이를 먼저 계산한다 — 메모가 길어져 여러 줄로
 // 감기면 그만큼 셀이 커져야 다음 파츠 라벨과 안 겹친다. 캔버스 크기를 정하기 전에 미리
@@ -2831,7 +3151,7 @@ async function drawTextureRefColumn(ctx, cellLayouts, x, y, colWidth) {
   for (const { label, ref, noteLines, cellH } of cellLayouts) {
     ctx.fillStyle = CANVAS_COLORS.text;
     ctx.textAlign = 'center';
-    ctx.font = 'bold 12px sans-serif';
+    ctx.font = `bold 12px ${CANVAS_SANS}`;
     ctx.fillText(label, cx, cellY);
 
     let nextY = cellY + 10;
@@ -2854,6 +3174,7 @@ async function drawTextureRefColumn(ctx, cellLayouts, x, y, colWidth) {
 
 // 단일 드레스 한 장 — 왼쪽에 드레스, (참고가 있으면) 오른쪽에 소매/바디/스커트 세로 스와치
 async function exportFittingImage(fitting) {
+  if (document.fonts && document.fonts.ready) await document.fonts.ready;
   const scale = 2;
   const gap = 16;
   const dressW = 230;
@@ -2883,12 +3204,12 @@ async function exportFittingImage(fitting) {
 
   ctx.fillStyle = CANVAS_COLORS.text;
   ctx.textAlign = 'left';
-  ctx.font = 'bold 16px sans-serif';
+  ctx.font = `bold 17px ${CANVAS_SERIF}`;
   ctx.fillText(fitting.shopName || '(매장명 없음)', 16, 26);
-  ctx.font = '13px sans-serif';
+  ctx.font = `13px ${CANVAS_SANS}`;
   ctx.fillText(fitting.dressName || '', 16, 46);
   ctx.textAlign = 'right';
-  ctx.font = '14px sans-serif';
+  ctx.font = `14px ${CANVAS_SANS}`;
   ctx.fillText(fitting.rating ? '★'.repeat(fitting.rating) : '', baseW - 16, 26);
 
   const dressImg = await loadSvgAsImage(buildPreviewSvg(fitting.sketch), dressW * scale, dressH * scale);
@@ -2903,6 +3224,7 @@ async function exportFittingImage(fitting) {
 
 // 비교 화면 한 장 — 최대 3벌 나란히 + 속성 표 (강조/흐림 그대로 반영)
 async function exportCompareImage(fittings) {
+  if (document.fonts && document.fonts.ready) await document.fonts.ready;
   const scale = 2;
   const cellW = 150;
   const dressH = Math.round(cellW * (700 / 400));
@@ -2928,7 +3250,7 @@ async function exportCompareImage(fittings) {
     const img = await loadSvgAsImage(buildPreviewSvg(f.sketch), cellW * scale, dressH * scale);
     ctx.drawImage(img, x, 0, cellW, dressH);
     ctx.fillStyle = CANVAS_COLORS.text;
-    ctx.font = '12px sans-serif';
+    ctx.font = `12px ${CANVAS_SANS}`;
     ctx.textAlign = 'center';
     ctx.fillText(f.dressName || '(이름 없음)', x + cellW / 2, dressH + 16);
   }
@@ -2941,7 +3263,7 @@ async function exportCompareImage(fittings) {
     const allSame = values.every((v) => v === values[0]);
     ctx.globalAlpha = allSame ? 0.5 : 1;
     ctx.fillStyle = CANVAS_COLORS.text;
-    ctx.font = (allSame ? '' : 'bold ') + '11px sans-serif';
+    ctx.font = `${allSame ? '' : 'bold '}11px ${CANVAS_SANS}`;
     ctx.textAlign = 'left';
     ctx.fillText(label, gap, y);
     values.forEach((v, i) => {
@@ -3013,8 +3335,22 @@ const OVERLAY_PROMPT_DESC = {
   beads: 'a hand-beaded embellishment overlay with shimmering crystal details',
   pearl: 'a pearl-embellished overlay with a soft, classic luster',
   glitter: 'a glitter overlay that catches the light',
+  // 밀도 표현은 DENSITY_PROMPT가 따로 붙이므로, 여기서는 '촘촘히/드문드문' 같은 말을 넣지 않는다
+  sequin: 'small sparkling sequins sewn onto the fabric that catch the light',
+  linebeading: 'flowing linear beaded embroidery — rows of bugle beads, sequins and small pearls stitched in feather-like strands that sweep diagonally from the waist down the skirt',
   flower3d: 'a 3D floral appliqué overlay',
   applique: 'lace appliqué motifs layered on top',
+};
+
+const DENSITY_PROMPT = {
+  sparse: ', applied sparsely — delicate scattered motifs with plenty of plain fabric visible between them',
+  medium: ', applied at a moderate, balanced density',
+  dense: ', applied densely edge-to-edge so the embellishment almost completely covers the fabric with no visible gaps — richly encrusted, nearly opaque and highly sparkly',
+};
+const PLACEMENT_PROMPT = {
+  allover: ', distributed evenly over the entire skirt from waist to hem',
+  waistfade: ', concentrated heavily at the waist and upper skirt, then gradually thinning out toward the hem so the lower skirt is mostly plain sheer layers',
+  hem: ', concentrated around the lower skirt and hem, fading out toward the waist',
 };
 
 function buildAiPrompt(sketch) {
@@ -3040,7 +3376,12 @@ function buildAiPrompt(sketch) {
     // 오버레이는 복수 선택 가능 — 고른 것들을 "and"로 이어붙인다
     const overlayDescs = (sketch[overlaysKey] || [])
       .map((id) => OVERLAY_PROMPT_DESC[id] || (LABEL.en.overlay && LABEL.en.overlay[id]) || id);
-    const overlayPhrase = overlayDescs.length ? ` with ${overlayDescs.join(' and ')}` : '';
+    // 장식 밀도와(스커트는) 위치를 문장으로 덧붙인다 — 실사용에서 "장식 종류"만 주면 생성 AI가
+    // 드문드문·균일하게 깔아버려, 실제 드레스와 밀도/배치가 크게 달랐다 (사용자 피드백)
+    const part = materialKey.replace('Material', '');
+    const densityPhrase = overlayDescs.length ? (DENSITY_PROMPT[sketch[`${part}Density`]] || '') : '';
+    const placementPhrase = overlayDescs.length && part === 'skirt' ? (PLACEMENT_PROMPT[sketch.skirtPlacement] || '') : '';
+    const overlayPhrase = overlayDescs.length ? ` with ${overlayDescs.join(' and ')}${densityPhrase}${placementPhrase}` : '';
     const ref = sketch.textureRef && sketch.textureRef[refKey];
     const note = ref && ref.note ? `, matching this reference: ${ref.note}` : '';
     return `${labelEn} in ${fabric}${overlayPhrase}${note}`;
@@ -3069,6 +3410,221 @@ function buildAiPrompt(sketch) {
     `Even though each part uses a different fabric, render the whole gown as one cohesive piece: unify the overall color into a single consistent ivory/white tone, with the same soft studio lighting and color grading across the${sketch.sleeve === 'none' ? ' skirt and bodice' : ' skirt, bodice, and sleeves'} so no part looks mismatched or pasted-on.`,
     'Soft studio lighting, realistic fabric drape and texture, photorealistic, high detail.',
   ].join(' ');
+}
+
+// ── AI 이미지 시트 ─────────────────────────────────────────────────────────
+// 바로 열기 대상. ChatGPT·Grok은 주소의 ?q= 로 프롬프트를 미리 채워 열 수 있고, Flow는 그런
+// 주소가 없어 클립보드 복사 후 사이트만 연다(열린 화면에서 붙여넣기). 세 곳 모두 열기 전에
+// 프롬프트를 클립보드에 복사해 두므로, 미리 채우기가 안 되는 경우에도 붙여넣기만 하면 된다
+const AI_TARGETS = [
+  { key: 'chatgpt', label: 'ChatGPT', url: (p) => `https://chatgpt.com/?q=${encodeURIComponent('Create an image: ' + p)}` },
+  { key: 'flow', label: 'Flow', url: () => 'https://labs.google/fx/tools/flow' },
+  { key: 'grok', label: 'Grok', url: (p) => `https://grok.com/?q=${encodeURIComponent('Generate an image: ' + p)}` },
+];
+
+function openAiSheet() {
+  const base = buildAiPrompt(state.current.sketch);
+  state.aiSheet = { text: base, base, refined: false, refining: false };
+  render();
+}
+
+function closeAiSheet() {
+  if (state.aiSheet && state.aiSheet.ctl) state.aiSheet.ctl.abort();
+  state.aiSheet = null;
+  render();
+}
+
+// 참고 메모에 붙인 사진(data URL)을 Claude에 보낼 Blob으로 바꾼다
+function dataUrlToBlob(dataUrl) {
+  const [head, body] = dataUrl.split(',');
+  const mime = (head.match(/data:([^;]+)/) || [])[1] || 'image/jpeg';
+  const bin = atob(body);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
+
+function collectReferencePhotos(sketch) {
+  const ref = sketch.textureRef || {};
+  const parts = [['bodice', 'bodice'], ['skirt', 'skirt'], ['sleeve', 'sleeves'], ['back', 'back view']];
+  return parts.filter(([k]) => ref[k] && ref[k].image).map(([k, en]) => ({ key: k, en, blob: dataUrlToBlob(ref[k].image) }));
+}
+
+// 사진 보고 다듬기 — 페이지에서 Claude를 불러(뷰어 본인의 Claude 사용량) 참고 사진·메모를
+// 보고 프롬프트를 실제 드레스에 더 가깝게 고쳐 쓴다. 이미지 생성은 하지 않는다
+let aiSampleFn = null;
+async function getSample() {
+  if (aiSampleFn !== null) return aiSampleFn;
+  try {
+    aiSampleFn = (window.claude && typeof window.claude.use === 'function') ? await window.claude.use('sample') : false;
+  } catch (e) { aiSampleFn = false; }
+  return aiSampleFn || false;
+}
+
+async function refineAiPrompt(btn, note) {
+  const sheet = state.aiSheet;
+  const sample = await getSample();
+  if (!sample || !sheet) return;
+  const photos = collectReferencePhotos(state.current.sketch);
+  const caps = await sample.limits().catch(() => null);
+  const canImages = !!(caps && caps.images);
+  const usePhotos = canImages ? photos.slice(0, caps.images.maxCount) : [];
+  const instruction = [
+    'You are refining an English prompt for an AI image generator that will render a wedding dress.',
+    'Below is the BASE PROMPT built from the bride-to-be\'s selections in a dress-fitting log.',
+    usePhotos.length
+      ? `Attached are ${usePhotos.length} reference photo(s) of the ACTUAL dress, in this order: ${usePhotos.map((p) => p.en).join(', ')}. Where the photos and the base prompt disagree, trust the photos.`
+      : 'No reference photos are attached; improve only clarity and specificity, keeping every choice unchanged.',
+    'Rewrite the prompt so the generated image matches the real dress as closely as possible: be concrete about silhouette volume, exact neckline and sleeve shape, sheerness, embellishment type, motif shapes (e.g. leaves, flowers), density, placement and how it fades, sparkle level, and color tone.',
+    'Keep the presentation requirements from the base prompt (headless dress form, front and back full views side by side, no close-up insets, studio lighting, photorealistic).',
+    'Do not mention brands or real people. Output ONLY the final prompt text in English, one paragraph, no preamble.',
+    '',
+    'BASE PROMPT:',
+    sheet.base,
+  ].join('\n');
+  const ta = document.getElementById('ai-prompt-text');
+  sheet.refining = true;
+  sheet.ctl = new AbortController();
+  btn.disabled = true;
+  btn.textContent = '다듬는 중...';
+  note.textContent = '조금 걸릴 수 있어요 (보통 10~40초).';
+  try {
+    const { text } = await sample(instruction, {
+      signal: sheet.ctl.signal,
+      images: usePhotos.length ? usePhotos.map((p) => p.blob) : undefined,
+      cache: false,
+      onText: ({ text: t }) => { if (state.aiSheet === sheet && ta) { ta.value = t; sheet.text = t; } },
+    });
+    if (state.aiSheet !== sheet) return;
+    sheet.text = text.trim();
+    sheet.refined = true;
+    if (ta) ta.value = sheet.text;
+    note.textContent = usePhotos.length ? `참고 사진 ${usePhotos.length}장을 보고 다듬었어요.` : '문장을 더 구체적으로 다듬었어요.';
+  } catch (e) {
+    if (state.aiSheet !== sheet) return;
+    if (e && e.text && ta) { ta.value = e.text; sheet.text = e.text; }
+    const msg = {
+      cancelled: '다듬기를 멈췄어요.',
+      not_granted: 'Claude 사용을 허용하지 않아 다듬을 수 없어요.',
+      sampling_disabled: '이 계정에서는 Claude를 쓸 수 없어요.',
+      rate_limited: '요청이 많아요. 잠시 후 다시 눌러 주세요.',
+      image_rejected: '참고 사진 중 보낼 수 없는 파일이 있어요.',
+      refused: '이 내용으로는 다듬을 수 없어요.',
+    }[e && e.code] || '다듬기에 실패했어요. 다시 눌러 주세요.';
+    note.textContent = msg;
+    if (e && (e.code === 'not_granted' || e.code === 'sampling_disabled')) btn.hidden = true;
+  } finally {
+    if (state.aiSheet === sheet) { sheet.refining = false; sheet.ctl = null; }
+    btn.disabled = false;
+    btn.textContent = '사진 보고 다듬기';
+    const reset = document.getElementById('ai-reset-btn');
+    if (reset) reset.hidden = !(state.aiSheet && state.aiSheet.refined);
+  }
+}
+
+function buildAiSheet() {
+  const sheet = state.aiSheet;
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay ai-overlay';
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) closeAiSheet(); });
+  const box = document.createElement('div');
+  box.className = 'modal-box ai-sheet';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-label', 'AI 이미지 만들기');
+
+  const title = document.createElement('div');
+  title.className = 'modal-title';
+  title.textContent = 'AI 이미지 만들기';
+  box.appendChild(title);
+  const sub = document.createElement('p');
+  sub.className = 'ai-sub';
+  sub.textContent = '아래 프롬프트로 원하는 서비스에서 이미지를 만들어요. 직접 고쳐 써도 돼요.';
+  box.appendChild(sub);
+
+  const ta = document.createElement('textarea');
+  ta.id = 'ai-prompt-text';
+  ta.value = sheet.text;
+  ta.setAttribute('aria-label', '이미지 생성 프롬프트(영문)');
+  ta.addEventListener('input', (e) => { sheet.text = e.target.value; });
+  box.appendChild(ta);
+
+  // 사진 보고 다듬기 — Claude를 쓸 수 있는 화면에서만 나타난다
+  const refineRow = document.createElement('div');
+  refineRow.className = 'ai-refine-row';
+  refineRow.hidden = true;
+  const refineBtn = document.createElement('button');
+  refineBtn.type = 'button';
+  refineBtn.className = 'btn';
+  refineBtn.textContent = '사진 보고 다듬기';
+  const resetBtn = document.createElement('button');
+  resetBtn.type = 'button';
+  resetBtn.className = 'btn';
+  resetBtn.id = 'ai-reset-btn';
+  resetBtn.textContent = '원래대로';
+  resetBtn.hidden = !sheet.refined;
+  const refineNote = document.createElement('span');
+  refineNote.className = 'ai-refine-note';
+  const photoCount = collectReferencePhotos(state.current.sketch).length;
+  refineNote.textContent = photoCount
+    ? `참고 사진 ${photoCount}장과 메모를 보고 실제 드레스에 가깝게 고쳐 써요.`
+    : '참고 메모에 드레스 사진을 붙이면 훨씬 정확해져요.';
+  refineBtn.addEventListener('click', () => refineAiPrompt(refineBtn, refineNote));
+  resetBtn.addEventListener('click', () => {
+    sheet.text = sheet.base; sheet.refined = false;
+    ta.value = sheet.base; resetBtn.hidden = true;
+    refineNote.textContent = '처음 프롬프트로 되돌렸어요.';
+  });
+  refineRow.append(refineBtn, resetBtn, refineNote);
+  box.appendChild(refineRow);
+  getSample().then((s) => { if (s) refineRow.hidden = false; });
+
+  const openLabel = document.createElement('div');
+  openLabel.className = 'ai-label';
+  openLabel.textContent = '바로 열기';
+  box.appendChild(openLabel);
+  const openRow = document.createElement('div');
+  openRow.className = 'ai-open-row';
+  AI_TARGETS.forEach((t) => {
+    const a = document.createElement('a');
+    a.className = 'btn';
+    a.textContent = t.label;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.href = t.url(sheet.text);
+    a.setAttribute('aria-label', `${t.label} 열기 (프롬프트 자동 복사)`);
+    // 누르는 순간 최신 프롬프트로 주소를 갱신하고 클립보드에도 복사한다 (기본 이동은 그대로)
+    a.addEventListener('click', () => {
+      a.href = t.url(sheet.text);
+      if (navigator.clipboard) navigator.clipboard.writeText(sheet.text).catch(() => {});
+    });
+    openRow.appendChild(a);
+  });
+  box.appendChild(openRow);
+  const openNote = document.createElement('p');
+  openNote.className = 'modal-note';
+  openNote.textContent = '누르면 프롬프트가 자동 복사돼요. ChatGPT·Grok은 입력창에 미리 채워지고, Flow는 열린 화면에 붙여넣기만 하면 돼요.';
+  box.appendChild(openNote);
+
+  const actions = document.createElement('div');
+  actions.className = 'modal-actions';
+  const copyBtn = document.createElement('button');
+  copyBtn.type = 'button';
+  copyBtn.className = 'btn';
+  copyBtn.textContent = '복사';
+  copyBtn.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(sheet.text); flashButtonResult(copyBtn, true); }
+    catch (e) { flashButtonResult(copyBtn, false, '복사 실패'); }
+  });
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'btn primary';
+  closeBtn.textContent = '닫기';
+  closeBtn.addEventListener('click', closeAiSheet);
+  actions.append(copyBtn, closeBtn);
+  box.appendChild(actions);
+
+  overlay.appendChild(box);
+  return overlay;
 }
 
 async function handleCopyAiPrompt(sketch, btnEl) {
@@ -3104,8 +3660,14 @@ const SKETCH_CODE_CATEGORIES = [
   { key: 'bodiceOverlays', order: OVERLAY_ORDER, multi: true },
   { key: 'sleeveMaterial', order: MATERIAL_ORDER },
   { key: 'sleeveOverlays', order: OVERLAY_ORDER, multi: true },
+  // 장식 밀도·위치 — 나중에 추가한 칸(optional). 예전 링크에는 없어서 디코딩 시 기본값을 쓴다
+  { key: 'skirtDensity', order: DENSITY_ORDER, optional: true },
+  { key: 'bodiceDensity', order: DENSITY_ORDER, optional: true },
+  { key: 'sleeveDensity', order: DENSITY_ORDER, optional: true },
+  { key: 'skirtPlacement', order: PLACEMENT_ORDER, optional: true },
 ];
 const SKETCH_CODE_LENGTH = 1 + SKETCH_CODE_CATEGORIES.reduce((sum, c) => sum + (c.multi ? 2 : 1), 0);
+const SKETCH_CODE_LEGACY_LENGTH = SKETCH_CODE_LENGTH - SKETCH_CODE_CATEGORIES.filter((c) => c.optional).length;
 
 // 오버레이 선택 배열 → 62진 두 글자 비트마스크. 'none'은 비트를 안 쓴다(빈 배열과 동치라
 // 인코딩에서 아예 제외해도 되지만, order.indexOf가 -1을 주므로 자연히 무시된다). 오버레이가
@@ -3141,12 +3703,13 @@ function encodeSketch(sketch) {
 
 // 디코딩 실패 시 null을 반환한다 — 호출부가 "링크를 읽을 수 없습니다"로 처리 (SPEC.md §5.2)
 function decodeSketch(code) {
-  if (typeof code !== 'string' || code.length !== SKETCH_CODE_LENGTH) return null;
+  if (typeof code !== 'string' || (code.length !== SKETCH_CODE_LENGTH && code.length !== SKETCH_CODE_LEGACY_LENGTH)) return null;
   if (code[0] !== SKETCH_CODE_VERSION) return null;
 
   const sketch = defaultSketch();
   let i = 1;
-  for (const { key, order, multi } of SKETCH_CODE_CATEGORIES) {
+  for (const { key, order, multi, optional } of SKETCH_CODE_CATEGORIES) {
+    if (optional && i >= code.length) break; // 예전 링크 — 나머지는 defaultSketch() 기본값 유지
     if (multi) {
       sketch[key] = decodeOverlaySet(order, code.slice(i, i + 2));
       i += 2;
@@ -3449,3 +4012,5 @@ render();
 </script>
 </body>
 </html>
+
+</body></html>
