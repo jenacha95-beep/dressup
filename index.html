@@ -41,12 +41,6 @@
     stroke-width: 0.8;
     opacity: 0.35;
   }
-  .waist-seam {
-    fill: none;
-    stroke: var(--outline);
-    stroke-width: 1.3;
-  }
-
   /* 공용 */
   .btn {
     font-size: 14px;
@@ -430,10 +424,6 @@ const LABEL = {
       pearl: '진주', glitter: '글리터', flower3d: '3D 플라워', applique: '아플리케',
       none: '없음',
     },
-    waist: {
-      natural: '내추럴 웨이스트', drop: '드롭 웨이스트', empire: '엠파이어 웨이스트',
-      basque: '바스크 웨이스트', other: '기타',
-    },
     back: {
       vback: '브이백', lowback: '로우백', keyhole: '키홀백', buttons: '단추 장식',
       illusion: '일루전백', other: '기타', corset: '코르셋 백', plain: '특징 없음',
@@ -478,10 +468,6 @@ const LABEL = {
       embroiderylace: 'embroidered lace', chemicallace: 'chemical (guipure) lace', beads: 'beading',
       pearl: 'pearl embellishment', glitter: 'glitter', flower3d: '3D floral appliqué',
       applique: 'lace appliqué', none: 'no overlay',
-    },
-    waist: {
-      natural: 'natural waistline', drop: 'dropped waistline', empire: 'empire waistline',
-      basque: 'basque waistline', other: 'custom waistline',
     },
     back: {
       vback: 'V-back', lowback: 'low back', keyhole: 'keyhole back',
@@ -552,14 +538,20 @@ const OVERLAY_DESC = {
   applique: '레이스·모티브를 덧붙인 장식',
   none: '장식 없음',
 };
-const WAIST_ORDER = ['natural', 'drop', 'empire', 'basque', 'other'];
 // corset(코르셋 백)/plain(특징 없음)은 참고 이미지·요청 기반으로 새로 추가한 것 — 재배열
 // 금지 규칙 때문에 other 뒤에 이어 붙인다
 const BACK_ORDER = ['vback', 'lowback', 'keyhole', 'buttons', 'illusion', 'other', 'corset', 'plain'];
 const TRAIN_ORDER = ['none', 'sweep', 'chapel', 'cathedral', 'other'];
-const WAIST_CHIP_ORDER = WAIST_ORDER.filter((id) => id !== 'other');
 const BACK_CHIP_ORDER = BACK_ORDER.filter((id) => id !== 'other');
 const TRAIN_CHIP_ORDER = TRAIN_ORDER.filter((id) => id !== 'other');
+// 트레인도 소재/오버레이 칩처럼 짧은 설명을 보여준다 (사용자 요청)
+const TRAIN_DESC = {
+  none: '자락 없음 · 깔끔한 밑단',
+  sweep: '바닥에 살짝 끌리는 짧은 자락',
+  chapel: '뒤로 1~1.5m 정도 끌리는 자락 · 예식홀에서 무난하게 쓰는 길이',
+  cathedral: '2m 이상 길게 끌리는, 가장 화려하고 격식 있는 자락',
+  other: '직접 입력한 트레인',
+};
 
 // 스커트 안쪽에 그리는 얇은 주름선. 체크포인트(y, leftX, rightX)를 실루엣 path와
 // 동일한 앵커로 만들어 넣으면, 핏 되는 구간에서는 주름선도 좁게 붙고 플레어 구간에서만
@@ -1361,27 +1353,6 @@ function buildTrainPath(A, trainId) {
       Q ${A.centerX + botHalf} ${A.hemY + cfg.extend * 0.55} ${A.centerX + topHalf} ${A.hemY} Z`;
 }
 
-// 허리 라인 속성 — 보디스/스커트가 실제로 갈리는 위치(waistY, 실루엣마다 다름)와는 별개로,
-// "이 지점에 허리 장식/시접이 있다"는 새시 느낌의 강조선을 얹어 종류별로 눈에 띄게 한다
-const WAIST_SEAM_Y = {
-  natural: (A) => A.waistY,
-  drop: (A) => A.waistY + 35,
-  empire: (A) => A.bustY + (A.waistY - A.bustY) * 0.3,
-};
-function buildWaistSeamPath(A, waistId) {
-  const half = A.waistR - A.centerX + 8;
-  if (waistId === 'basque') {
-    const sideY = A.waistY - 8;
-    const dipY = A.waistY + 24;
-    return `M ${A.centerX - half} ${sideY}
-        Q ${A.centerX - half * 0.4} ${sideY + 6} ${A.centerX} ${dipY}
-        Q ${A.centerX + half * 0.4} ${sideY + 6} ${A.centerX + half} ${sideY}`;
-  }
-  const getY = WAIST_SEAM_Y[waistId] || WAIST_SEAM_Y.natural;
-  const y = getY(A);
-  return `M ${A.centerX - half} ${y} L ${A.centerX + half} ${y}`;
-}
-
 // 뒷모습 — 정면 스케치로는 절대 표현이 안 되는 항목이라, 넥라인 칩과 같은 방식으로
 // 뒷모습 전용 작은 미리보기를 따로 만든다(메인 스케치/내보내기에는 관여하지 않는다)
 const BACK_SHAPE = {
@@ -1516,7 +1487,7 @@ function buildBackViewSvg(backId, bodiceMaterialId, bodiceOverlayIds) {
 // 경계가 보이는 게 정상이다 (좌표는 허리선에서 정확히 겹친다). textures는
 // { skirtMaterial, skirtOverlays, bodiceMaterial, bodiceOverlays, sleeveMaterial, sleeveOverlays } —
 // 오버레이는 복수 선택 가능이라 배열이다 (사용자 요청)
-function buildFullDressSvg(silhouetteId, necklineId, sleeveId, textures, waistId, trainId) {
+function buildFullDressSvg(silhouetteId, necklineId, sleeveId, textures, trainId) {
   const svgNS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(svgNS, 'svg');
   svg.setAttribute('viewBox', '0 0 400 700');
@@ -1558,15 +1529,6 @@ function buildFullDressSvg(silhouetteId, necklineId, sleeveId, textures, waistId
     p.setAttribute('class', 'fold-line');
     svg.appendChild(p);
   });
-
-  // 허리 라인 속성 — 실제 보디스/스커트 경계와 별개로 종류별 새시 강조선을 얹는다
-  const waistSeamD = buildWaistSeamPath(A, waistId);
-  if (waistSeamD) {
-    const w = document.createElementNS(svgNS, 'path');
-    w.setAttribute('d', waistSeamD);
-    w.setAttribute('class', 'waist-seam');
-    svg.appendChild(w);
-  }
 
   // 홀터 계열처럼 목 뒤로 넘어가 접히는 조각은 앞고리/교차 위에 겹치는 별도 조각으로
   // 그린다 — 같은 보디스 원단을 쓰고 자기 외곽선을 가져서 "겹쳐진 조각"처럼 보인다
@@ -1758,7 +1720,7 @@ function todayStr() {
 function defaultSketch() {
   return {
     silhouette: 'aline', neckline: 'sweetheart', sleeve: 'none',
-    waist: 'natural', back: 'vback', train: 'none',
+    back: 'vback', train: 'none',
     skirtMaterial: 'satin', skirtOverlays: [],
     bodiceMaterial: 'satin', bodiceOverlays: [],
     sleeveMaterial: 'satin', sleeveOverlays: [],
@@ -1884,7 +1846,7 @@ function buildPreviewSvg(sketch) {
       bodiceMaterial: sketch.bodiceMaterial, bodiceOverlays: sketch.bodiceOverlays,
       sleeveMaterial: sketch.sleeveMaterial, sleeveOverlays: sketch.sleeveOverlays,
     },
-    sketch.waist, sketch.train,
+    sketch.train,
   );
 }
 
@@ -2222,17 +2184,17 @@ const DEFAULT_THUMB_TEXTURES = {
 };
 
 // 시각 파츠(실루엣/넥라인/소매)는 §3.5 크롭 규칙을 그대로 쓴다. 다른 카테고리의
-// 현재 선택과 무관하게 고정된 기준값(sweetheart/aline/v, waist:natural, train:none)으로
+// 현재 선택과 무관하게 고정된 기준값(sweetheart/aline/v, train:none)으로
 // 그려서 그 칩 자체의 형태 차이만 보이게 한다
 const VISUAL_CATEGORIES = [
   {
     key: 'silhouette', order: SILHOUETTE_CHIP_ORDER, title: '실루엣',
-    thumb: (id) => buildFullDressSvg(id, 'sweetheart', 'none', DEFAULT_THUMB_TEXTURES, 'natural', 'none'),
+    thumb: (id) => buildFullDressSvg(id, 'sweetheart', 'none', DEFAULT_THUMB_TEXTURES, 'none'),
   },
   {
     key: 'neckline', order: NECKLINE_CHIP_ORDER, title: '넥라인',
     thumb: (id) => {
-      const svg = buildFullDressSvg('aline', id, 'none', DEFAULT_THUMB_TEXTURES, 'natural', 'none');
+      const svg = buildFullDressSvg('aline', id, 'none', DEFAULT_THUMB_TEXTURES, 'none');
       svg.setAttribute('viewBox', '120 80 160 130');
       return svg;
     },
@@ -2240,7 +2202,7 @@ const VISUAL_CATEGORIES = [
   {
     key: 'sleeve', order: SLEEVE_CHIP_ORDER, title: '소매',
     thumb: (id) => {
-      const svg = buildFullDressSvg('aline', 'v', id, DEFAULT_THUMB_TEXTURES, 'natural', 'none');
+      const svg = buildFullDressSvg('aline', 'v', id, DEFAULT_THUMB_TEXTURES, 'none');
       svg.setAttribute('viewBox', '100 100 200 200');
       return svg;
     },
@@ -2258,25 +2220,17 @@ const OVERLAY_CATEGORIES = [
   { key: 'bodiceOverlays', title: '보디스 오버레이' },
   { key: 'sleeveOverlays', title: '소매 오버레이' },
 ];
-// 허리 라인/트레인은 실제 스케치에 강조선/자락으로 반영되고, 뒷모습은 정면 스케치로는
-// 표현이 안 되는 항목이라 전용 미리보기를 따로 그린다 (셋 다 눌렀을 때 차이가 보이도록)
+// 트레인은 실제 스케치에 자락으로 반영되고, 뒷모습은 정면 스케치로는 표현이 안 되는
+// 항목이라 전용 미리보기를 따로 그린다 (둘 다 눌렀을 때 차이가 보이도록)
 const ATTR_CATEGORIES = [
-  {
-    key: 'waist', order: WAIST_CHIP_ORDER, title: '허리 라인',
-    thumb: (id) => {
-      const svg = buildFullDressSvg('aline', 'sweetheart', 'none', DEFAULT_THUMB_TEXTURES, id, 'none');
-      svg.setAttribute('viewBox', '60 150 280 200');
-      return svg;
-    },
-  },
   {
     key: 'back', order: BACK_CHIP_ORDER, title: '뒷모습',
     thumb: (id) => buildBackViewSvg(id, 'satin', []),
   },
   {
-    key: 'train', order: TRAIN_CHIP_ORDER, title: '트레인',
+    key: 'train', order: TRAIN_CHIP_ORDER, title: '트레인', desc: TRAIN_DESC,
     thumb: (id) => {
-      const svg = buildFullDressSvg('aline', 'sweetheart', 'none', DEFAULT_THUMB_TEXTURES, 'natural', id);
+      const svg = buildFullDressSvg('aline', 'sweetheart', 'none', DEFAULT_THUMB_TEXTURES, id);
       svg.setAttribute('viewBox', '10 480 380 220');
       return svg;
     },
@@ -2333,17 +2287,18 @@ function buildSketchSections() {
   wrap.appendChild(buildRecordGroup('원단 · 오버레이', materialChildren));
 
   const attrChildren = [];
-  ATTR_CATEGORIES.forEach(({ key, order, title, thumb }) => {
+  ATTR_CATEGORIES.forEach(({ key, order, title, thumb, desc }) => {
     attrChildren.push(buildChipSection(
       title, order, sketch[key], LABEL.ko[key],
       (id) => updateSketchField(key, id), thumb,
       sketch.custom[key], (v) => updateCustomText(key, v),
+      desc,
     ));
     // 뒷모습은 정면 스케치로 표현이 안 되는 경우(리본/보우 백 등)가 있어서, 스커트/보디스/
     // 소매처럼 참고 메모+이미지를 남길 수 있게 한다 (사용자 요청)
     if (key === 'back') attrChildren.push(buildTextureRefBlock('back'));
   });
-  wrap.appendChild(buildRecordGroup('허리 라인 · 뒷모습 · 트레인', attrChildren));
+  wrap.appendChild(buildRecordGroup('뒷모습 · 트레인', attrChildren));
 
   return wrap;
 }
@@ -2741,7 +2696,6 @@ const COMPARE_ROWS = [
   { label: '스커트 원단', get: (f) => materialOverlayLabel(f.sketch, 'skirtMaterial', 'skirtOverlays') },
   { label: '보디스 원단', get: (f) => materialOverlayLabel(f.sketch, 'bodiceMaterial', 'bodiceOverlays') },
   { label: '소매 원단', get: (f) => materialOverlayLabel(f.sketch, 'sleeveMaterial', 'sleeveOverlays') },
-  { label: '허리 라인', get: (f) => LABEL.ko.waist[f.sketch.waist] },
   { label: '뒷모습', get: (f) => LABEL.ko.back[f.sketch.back] },
   { label: '트레인', get: (f) => LABEL.ko.train[f.sketch.train] },
 ];
@@ -2793,7 +2747,6 @@ const EXPORT_SVG_STYLE = `
   .mesh-overlay { stroke-dasharray: 2 2; }
   .fold-line { fill: none; stroke: #8A7A6D; stroke-width: 0.6; opacity: 0.45; }
   .torso-outline { fill: none; stroke: #8A7A6D; stroke-width: 0.8; opacity: 0.35; }
-  .waist-seam { fill: none; stroke: #8A7A6D; stroke-width: 1.3; }
 `;
 
 // svg를 지정한 픽셀 크기로 래스터화하기 위해 width/height를 박아 직렬화한다
@@ -3110,7 +3063,6 @@ function buildAiPrompt(sketch) {
     `Silhouette: ${resolve('silhouette', 'silhouette')}.`,
     `Neckline: ${resolve('neckline', 'neckline')}.`,
     `Sleeves: ${resolve('sleeve', 'sleeve')}.`,
-    `Waistline: ${resolve('waist', 'waist')}.`,
     `Back: ${resolve('back', 'back')}${backNote}.${buttonsReinforcement}`,
     `Train: ${resolve('train', 'train')}.`,
     `Fabric by part — ${fabricLine}.`,
@@ -3144,7 +3096,6 @@ const SKETCH_CODE_CATEGORIES = [
   { key: 'silhouette', order: SILHOUETTE_ORDER },
   { key: 'neckline', order: NECKLINE_ORDER },
   { key: 'sleeve', order: SLEEVE_ORDER },
-  { key: 'waist', order: WAIST_ORDER },
   { key: 'back', order: BACK_ORDER },
   { key: 'train', order: TRAIN_ORDER },
   { key: 'skirtMaterial', order: MATERIAL_ORDER },

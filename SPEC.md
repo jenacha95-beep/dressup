@@ -143,7 +143,6 @@ Sketch = {
   silhouette:     'aline'|'ballgown'|'mermaid'|'trumpet'|'sheath'|'empire'|'other'|'princess',
   neckline:       'sweetheart'|'v'|'square'|'halter'|'bateau'|'illusion'|'straight'|'jewel'|'scoop'|'other'|'queenanne'|'surplice'|'illusionheart'|'sweetheartdeep',
   sleeve:         'none'|'cap'|'short'|'long'|'puff'|'other'|'offshoulderplain'|'coldshoulder'|'offshoulderfold',
-  waist:          'natural'|'drop'|'empire'|'basque'|'other',
   back:           'vback'|'lowback'|'keyhole'|'buttons'|'illusion'|'other'|'corset'|'plain',
   train:          'none'|'sweep'|'chapel'|'cathedral'|'other',
   skirtMaterial:  Material, skirtOverlays: Overlay[],
@@ -186,8 +185,9 @@ Overlay 목록(자수 레이스/캐미컬 레이스/비즈/진주/글리터/3D �
 디테일(벨트·리본 등 부가 장식) 카테고리는 두지 않는다 — 오버레이가 이 역할을 겸한다.
 
 **enum 순서는 인코딩에 쓰이므로 절대 재배열하지 않는다.** 값 추가는 반드시 배열 끝에만 한다.
-**한글 라벨 매핑**은 별도 객체로 관리한다. enum 키에 한글을 쓰지 말 것. 원단/오버레이 칩은
-호버 시 짧은 설명(재질감 요약)이 네이티브 툴팁으로 보인다 — LABEL과는 별도의 설명 맵으로 관리.
+**한글 라벨 매핑**은 별도 객체로 관리한다. enum 키에 한글을 쓰지 말 것. 원단/오버레이/트레인 칩은
+선택 시 짧은 설명(재질감 요약 또는 자락 길이 설명)이 칩 목록 위 설명 박스와 네이티브 툴팁으로
+보인다 — LABEL과는 별도의 설명 맵(`MATERIAL_DESC`/`OVERLAY_DESC`/`TRAIN_DESC`)으로 관리.
 ```js
 const LABEL = {
   ko: {
@@ -205,7 +205,7 @@ const LABEL = {
   }
 }
 ```
-**기본값**: 새 기록은 `aline` / `sweetheart` / `none`(sleeve) / `natural` / `vback` / `none`(train) /
+**기본값**: 새 기록은 `aline` / `sweetheart` / `none`(sleeve) / `vback` / `none`(train) /
 스커트·보디스·소매 모두 원단 `satin` + 오버레이 빈 배열(`[]`, 없음)로 시작한다.
 `textureRef`의 skirt/bodice/sleeve/back은 각각 `{ note: '', image: null }`로 시작한다.
 아무것도 안 골라도 저장 가능해야 한다.
@@ -252,7 +252,7 @@ const LABEL = {
 ```
 형식: [버전1자] + [단일 선택 분류 각 1자] + [오버레이 분류 각 2자(비트마스크)]
 알파벳: '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz' (62진)
-분류 순서: silhouette, neckline, sleeve, waist, back, train,
+분류 순서: silhouette, neckline, sleeve, back, train,
           skirtMaterial, skirtOverlays(2자), bodiceMaterial, bodiceOverlays(2자),
           sleeveMaterial, sleeveOverlays(2자)
 단일 선택 분류: 해당 enum 배열의 인덱스를 알파벳 한 글자로 변환
@@ -267,7 +267,9 @@ const LABEL = {
   - `other` 커스텀 텍스트는 URL에 포함하지 않는다 (길이 폭증 방지). 대신 "기타"로만 표시
 디코딩 실패 시 앱이 깨지지 않고 "링크를 읽을 수 없습니다" 안내 후 일반 화면으로 진입한다.
 ### 5.3 JSON 백업
-- **내보내기**: `Blob` + `<a download>`. 파일명 `dress-tour-YYYYMMDD.json`
+- **내보내기**: `Blob` 생성 후 `saveFile()`로 저장 — Claude 아티팩트 뷰어에서는
+  `downloads` 캐퍼빌리티(`window.claude.use('downloads')`)로, 일반 브라우저에서는
+  `<a download>` 앵커로 폴백한다. 파일명 `dress-tour-YYYYMMDD.json`
 - **가져오기**: `<input type="file">`. 기존 데이터와 **병합**하되 `id` 중복은 건너뛴다
 - 이 두 버튼은 설정 구석이 아니라 **목록 화면 하단에 눈에 띄게** 둔다. localStorage 유실 위험 때문에 실제로 자주 눌러야 한다
 - 투어 다녀온 날 백업을 유도하는 안내를 목록 화면에 한 줄 표시한다
@@ -277,7 +279,7 @@ const LABEL = {
 붙여넣을 수 있는 **영문 프롬프트 문장**으로 조립해 클립보드에 복사해준다.
 - **정면·뒷모습 두 장만 나란히, 각각 온전한 전신 샷으로** 보여달라고 명시한다 — 지시가
   없으면 이미지 생성 AI가 원단 확대 인셋 등을 임의로 추가해 옆이 잘린 것처럼 나오는 문제가 있었다
-- 실루엣/넥라인/소매/허리 라인/뒷모습/트레인을 영문 라벨로 변환해 한 문장씩 나열
+- 실루엣/넥라인/소매/뒷모습/트레인을 영문 라벨로 변환해 한 문장씩 나열
 - 원단/오버레이는 한 단어 라벨 대신 **재질감이 드러나는 서술형 묘사**(`MATERIAL_PROMPT_DESC`,
   `OVERLAY_PROMPT_DESC`)로 풀어 쓴다 — 예: taffeta → "crisp taffeta with a rustling texture
   that holds its shape", beads → "a hand-beaded embellishment overlay with shimmering
