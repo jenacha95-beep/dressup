@@ -1951,6 +1951,7 @@ let state = {
   shared: null, // URL 해시로 들어온 읽기 전용 공유 데이터 { items: [...] }
   shareDialog: null, // 공유 링크 다이얼로그 열림 상태 { mode, fittingIds, includeShopName, ... }
   aiSheet: null, // AI 이미지 시트 열림 상태 { text, base, refined, refining }
+  driveBackupStatus: null, // 구글 시트 자동 백업 결과 { ok, code, at } — 목록 화면 하단에 표시
 };
 
 function todayStr() {
@@ -2013,6 +2014,13 @@ function backToList() {
   state.view = 'list';
   persistStore();
   render();
+  // 저장 시점(레코드 화면에서 나갈 때)마다 조용히 구글 시트 백업을 시도한다 — 실패해도
+  // 알림창 없이 목록 화면 하단 상태 문구만 바뀌고, 수동 "지금 백업" 버튼도 항상 따로 둔다
+  // (사용자 요청: 실시간 저장은 API 부하/요청 제한이 커서 저장 시점 단위로 타협)
+  backupToGoogleDrive().then((result) => {
+    state.driveBackupStatus = { ok: result.ok, code: result.code, at: Date.now() };
+    if (state.view === 'list') render();
+  });
 }
 
 function deleteFitting(id) {
@@ -2646,7 +2654,7 @@ function buildListScreen() {
 
   const note = document.createElement('p');
   note.className = 'backup-note';
-  note.textContent = '투어 다녀온 날엔 아래 JSON 내보내기로 백업해두세요.';
+  note.textContent = '기록을 저장할 때마다 구글 시트에 자동으로 백업돼요. 불안하면 아래 버튼으로 바로 백업/복원할 수 있어요.';
   wrap.appendChild(note);
 
   wrap.appendChild(buildGroupedList());
@@ -2846,8 +2854,10 @@ function buildDeleteMenu(id) {
   return menu;
 }
 
-// ── JSON 백업 (SPEC.md §5.3) ───────────────────────────────────────────────
+// ── JSON 백업 (SPEC.md §5.3) + 구글 시트 백업 (SPEC.md §5.5) ──────────────
 function buildBackupRow() {
+  const outer = document.createElement('div');
+
   const wrap = document.createElement('div');
   wrap.className = 'backup-row';
 
@@ -2869,7 +2879,243 @@ function buildBackupRow() {
   importLabel.appendChild(importInput);
   wrap.appendChild(importLabel);
 
-  return wrap;
+  const driveBackupBtn = document.createElement('button');
+  driveBackupBtn.type = 'button';
+  driveBackupBtn.className = 'btn';
+  driveBackupBtn.textContent = '지금 구글 시트에 백업';
+  driveBackupBtn.addEventListener('click', () => handleDriveBackupClick(driveBackupBtn));
+  wrap.appendChild(driveBackupBtn);
+
+  const driveRestoreBtn = document.createElement('button');
+  driveRestoreBtn.type = 'button';
+  driveRestoreBtn.className = 'btn';
+  driveRestoreBtn.textContent = '구글 시트에서 불러오기';
+  driveRestoreBtn.addEventListener('click', () => handleDriveRestoreClick(driveRestoreBtn));
+  wrap.appendChild(driveRestoreBtn);
+
+  outer.appendChild(wrap);
+
+  if (state.driveBackupStatus) {
+    const status = document.createElement('p');
+    status.className = 'backup-note';
+    const when = new Date(state.driveBackupStatus.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+    status.textContent = state.driveBackupStatus.ok
+      ? `구글 시트 자동 백업 완료 (${when})`
+      : `구글 시트 자동 백업 실패 (${when}) — ${driveErrorMessage(state.driveBackupStatus.code)}`;
+    outer.appendChild(status);
+  }
+
+  return outer;
+}
+
+// ── 구글 시트 백업/복원 — claude.ai 아티팩트에서 열렸을 때만 동작한다 (mcp 캐퍼빌리티,
+// 구글 드라이브 커넥터). 이 커넥터는 셀 단위 수정 API가 없어 "파일 전체를 지우고 새로
+// 만드는" 방식만 가능하다 — 그래서 실시간 동기화 대신 저장 시점 단위로 호출한다 (사용자 확인)
+const DRIVE_BACKUP_TITLE = '웨딩드레스 투어 기록 백업';
+
+async function getDriveHandle() {
+  if (!window.claude || typeof window.claude.use !== 'function') return null;
+  const mcp = await window.claude.use('mcp');
+  if (!mcp) return null;
+  return mcp.server('Google Drive'); // 실패하면 McpError로 reject — 호출부에서 처리
+}
+
+function driveErrorMessage(code) {
+  switch (code) {
+    case 'needs_reauth': return '구글 드라이브 연결이 끊겼어요. claude.ai 설정 → 커넥터에서 다시 연결해주세요.';
+    case 'server_not_connected': return 'claude.ai 설정 → 커넥터에서 구글 드라이브를 연결해주세요.';
+    case 'consent_required': return '이 페이지에서 구글 드라이브 사용을 허용해주세요.';
+    case 'selection_required': return '구글 드라이브 계정을 하나 선택해주세요.';
+    case 'unavailable': return 'claude.ai에서 이 링크를 열었을 때만 쓸 수 있어요.';
+    case 'not_found': return '아직 백업 파일이 없어요 — 먼저 백업해보세요.';
+    default: return '문제가 발생했어요. 잠시 후 다시 시도해주세요.';
+  }
+}
+
+// RFC 4180 CSV 필드 이스케이프 — 쉼표/줄바꿈/따옴표가 있으면 큰따옴표로 감싸고
+// 내부 큰따옴표는 두 번 적는다. _raw 칸에 JSON을 통째로 넣으므로 필수
+function csvField(value) {
+  const s = value == null ? '' : String(value);
+  if (/["\n\r,]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
+
+// 사람이 읽는 칸(COMPARE_ROWS와 같은 항목) + AI 프롬프트 + 완전 복원용 _raw(JSON) 칸.
+// _raw가 있어서 한글 라벨 역매핑 없이도 "구글 시트에서 불러오기"가 원본 그대로 복원된다
+function buildBackupCsv(fittings) {
+  const header = ['매장명', '방문일', '드레스명', '가격', '별점', '실루엣', '넥라인', '소매',
+    '스커트 원단', '보디스 원단', '소매 원단', '뒷모습', '트레인', '메모', 'AI 프롬프트', '_raw'];
+  const lines = [header.map(csvField).join(',')];
+  fittings.forEach((f) => {
+    const row = [
+      f.shopName || '', f.visitedAt || '', f.dressName || '',
+      f.priceKrw || '', f.rating ? '★'.repeat(f.rating) : '',
+      LABEL.ko.silhouette[f.sketch.silhouette] || '',
+      LABEL.ko.neckline[f.sketch.neckline] || '',
+      LABEL.ko.sleeve[f.sketch.sleeve] || '',
+      materialOverlayLabel(f.sketch, 'skirtMaterial', 'skirtOverlays'),
+      materialOverlayLabel(f.sketch, 'bodiceMaterial', 'bodiceOverlays'),
+      materialOverlayLabel(f.sketch, 'sleeveMaterial', 'sleeveOverlays'),
+      LABEL.ko.back[f.sketch.back] || '',
+      LABEL.ko.train[f.sketch.train] || '',
+      f.memo || '',
+      buildAiPrompt(f.sketch),
+      JSON.stringify(f),
+    ];
+    lines.push(row.map(csvField).join(','));
+  });
+  // 구글 시트가 UTF-8로 올바르게 인식하도록 BOM을 붙인다
+  return `﻿${lines.join('\r\n')}`;
+}
+
+async function backupToGoogleDrive() {
+  let drive;
+  try {
+    drive = await getDriveHandle();
+  } catch (e) {
+    return { ok: false, code: e && e.code };
+  }
+  if (!drive) return { ok: false, code: 'unavailable' };
+
+  try {
+    const csv = buildBackupCsv(state.store.fittings);
+    const found = await drive.search_files({
+      query: `title = '${DRIVE_BACKUP_TITLE}' and trashed = false`,
+      excludeContentSnippets: true,
+    });
+    const existing = (found && found.files) || [];
+    // 이 커넥터엔 "내용만 덮어쓰기"가 없어서, 기존 파일을 치우고 같은 이름으로 새로 만든다
+    for (const file of existing) {
+      await drive.trash_file({ fileId: file.id });
+    }
+    const created = await drive.create_file({
+      title: DRIVE_BACKUP_TITLE,
+      textContent: csv,
+      contentMimeType: 'text/csv',
+    });
+    return { ok: true, url: created && created.viewUrl };
+  } catch (e) {
+    return { ok: false, code: e && e.code };
+  }
+}
+
+function looksLikeBase64(s) {
+  return typeof s === 'string' && s.length > 20 && /^[A-Za-z0-9+/=\r\n]+$/.test(s);
+}
+
+function decodeMaybeBase64Utf8(s) {
+  if (!looksLikeBase64(s)) return s;
+  try {
+    const binary = atob(s.replace(/[\r\n]/g, ''));
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+    return new TextDecoder('utf-8').decode(bytes);
+  } catch (e) {
+    return s;
+  }
+}
+
+// 간단한 split으로는 안 된다 — _raw 칸의 JSON이 쉼표/줄바꿈/따옴표를 그대로 담고 있어서
+// 따옴표로 감싼 필드 안의 구분자를 구분해서 읽는 상태 기반 파서가 필요하다 (RFC 4180)
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let inQuotes = false;
+  const s = text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text;
+  for (let i = 0; i < s.length; i += 1) {
+    const c = s[i];
+    if (inQuotes) {
+      if (c === '"') {
+        if (s[i + 1] === '"') { field += '"'; i += 1; } else { inQuotes = false; }
+      } else {
+        field += c;
+      }
+      continue;
+    }
+    if (c === '"') { inQuotes = true; continue; }
+    if (c === ',') { row.push(field); field = ''; continue; }
+    if (c === '\r') continue;
+    if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; continue; }
+    field += c;
+  }
+  if (field !== '' || row.length) { row.push(field); rows.push(row); }
+  return rows;
+}
+
+async function restoreFromGoogleDrive() {
+  let drive;
+  try {
+    drive = await getDriveHandle();
+  } catch (e) {
+    return { ok: false, code: e && e.code };
+  }
+  if (!drive) return { ok: false, code: 'unavailable' };
+
+  try {
+    const found = await drive.search_files({
+      query: `title = '${DRIVE_BACKUP_TITLE}' and trashed = false`,
+      excludeContentSnippets: true,
+    });
+    const existing = (found && found.files && found.files[0]) || null;
+    if (!existing) return { ok: false, code: 'not_found' };
+
+    const result = await drive.download_file_content({ fileId: existing.id, exportMimeType: 'text/csv' });
+    // 커넥터가 payload를 어떤 모양으로 주는지(문자열 그대로/배열 블록/base64) 확정하지
+    // 못해서 방어적으로 여러 모양을 다 받아본다
+    let text = '';
+    if (typeof result === 'string') {
+      text = decodeMaybeBase64Utf8(result);
+    } else if (result && typeof result.content === 'string') {
+      text = decodeMaybeBase64Utf8(result.content);
+    } else if (result && Array.isArray(result.content)) {
+      const textBlock = result.content.find((b) => b && b.type === 'text');
+      text = decodeMaybeBase64Utf8((textBlock && textBlock.text) || '');
+    }
+    if (!text) return { ok: false, code: 'empty' };
+
+    const rows = parseCsv(text);
+    if (rows.length < 2) return { ok: false, code: 'empty' };
+    const rawIdx = rows[0].indexOf('_raw');
+    if (rawIdx === -1) return { ok: false, code: 'bad_format' };
+
+    const incoming = rows.slice(1)
+      .map((r) => { try { return JSON.parse(r[rawIdx]); } catch (e) { return null; } })
+      .filter((f) => f && f.id);
+
+    const existingIds = new Set(state.store.fittings.map((f) => f.id));
+    const merged = incoming.filter((f) => !existingIds.has(f.id));
+    merged.forEach((f) => { ensureTextureRef(f.sketch); ensureMaterialOverlay(f.sketch); ensureOverlayArrays(f.sketch); ensureDensity(f.sketch); });
+    state.store.fittings = state.store.fittings.concat(merged);
+    persistStore();
+    return { ok: true, count: merged.length };
+  } catch (e) {
+    return { ok: false, code: e && e.code };
+  }
+}
+
+async function handleDriveBackupClick(btnEl) {
+  const original = btnEl.textContent;
+  btnEl.textContent = '백업 중…';
+  btnEl.disabled = true;
+  const result = await backupToGoogleDrive();
+  state.driveBackupStatus = { ok: result.ok, code: result.code, at: Date.now() };
+  btnEl.disabled = false;
+  btnEl.textContent = result.ok ? '백업됨 ✓' : '백업 실패';
+  if (!result.ok) btnEl.title = driveErrorMessage(result.code);
+  setTimeout(() => { render(); }, 1200);
+}
+
+async function handleDriveRestoreClick(btnEl) {
+  if (!confirm('구글 시트에 백업된 기록을 이 목록에 불러올까요? 이미 있는 기록(id)은 건너뜁니다.')) return;
+  const original = btnEl.textContent;
+  btnEl.textContent = '불러오는 중…';
+  btnEl.disabled = true;
+  const result = await restoreFromGoogleDrive();
+  btnEl.disabled = false;
+  btnEl.textContent = result.ok ? `${result.count}개 불러옴 ✓` : '불러오기 실패';
+  if (!result.ok) btnEl.title = driveErrorMessage(result.code);
+  setTimeout(() => { render(); }, 1200);
 }
 
 // 아티팩트 뷰어에서는 downloads 캐퍼빌리티로, 일반 브라우저에서는 전통적인 앵커 다운로드로 저장한다.
