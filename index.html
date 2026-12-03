@@ -1952,6 +1952,7 @@ let state = {
   shareDialog: null, // 공유 링크 다이얼로그 열림 상태 { mode, fittingIds, includeShopName, ... }
   aiSheet: null, // AI 이미지 시트 열림 상태 { text, base, refined, refining }
   driveBackupStatus: null, // 구글 시트 자동 백업 결과 { ok, code, at } — 목록 화면 하단에 표시
+  sharedPoolStatus: null, // 가족/들러리의 공유함 전달 결과 { ok, code, at } — 오너에겐 안 생김
 };
 
 function todayStr() {
@@ -2006,6 +2007,7 @@ function openFitting(id) {
 // 매장명/방문일은 다음 기록에 자동 승계된다 (같은 매장에서 연속으로 여러 벌을 보므로, SPEC.md §6.2)
 function backToList() {
   state.aiSheet = null;
+  const justSaved = state.current;
   if (state.current) {
     state.lastShopName = state.current.shopName;
     state.lastVisitedAt = state.current.visitedAt;
@@ -2014,13 +2016,29 @@ function backToList() {
   state.view = 'list';
   persistStore();
   render();
-  // 저장 시점(레코드 화면에서 나갈 때)마다 조용히 구글 시트 백업을 시도한다 — 실패해도
-  // 알림창 없이 목록 화면 하단 상태 문구만 바뀌고, 수동 "지금 백업" 버튼도 항상 따로 둔다
-  // (사용자 요청: 실시간 저장은 API 부하/요청 제한이 커서 저장 시점 단위로 타협)
-  backupToGoogleDrive().then((result) => {
-    state.driveBackupStatus = { ok: result.ok, code: result.code, at: Date.now() };
-    if (state.view === 'list') render();
-  });
+  // 저장 시점(레코드 화면에서 나갈 때)마다 조용히 시도한다 — 실패해도 알림창 없이 목록
+  // 화면 하단 상태 문구만 바뀌고, 수동 버튼도 항상 따로 둔다 (사용자 요청: 실시간 저장은
+  // API 부하/요청 제한이 커서 저장 시점 단위로 타협). 오너가 아니면(가족/들러리) 방금 쓴
+  // 기록을 오너 전용 공유함에 먼저 올리고, 오너면 공유함 전체 + 본인 로컬을 합쳐 백업한다
+  runSavePointSync(justSaved);
+}
+
+async function runSavePointSync(justSavedFitting) {
+  const user = await useCapability('user');
+  const amOwner = user ? await user.isOwner() : false;
+
+  if (justSavedFitting && !amOwner) {
+    const pushResult = await pushFittingToSharedPool(justSavedFitting, user);
+    if (!pushResult.skipped) {
+      state.sharedPoolStatus = { ok: pushResult.ok, code: pushResult.code, at: Date.now() };
+      if (state.view === 'list') render();
+    }
+  }
+
+  const fittings = amOwner ? await buildOwnerCombinedFittings() : state.store.fittings;
+  const result = await backupToGoogleDrive(fittings);
+  state.driveBackupStatus = { ok: result.ok, code: result.code, at: Date.now() };
+  if (state.view === 'list') render();
 }
 
 function deleteFitting(id) {
@@ -2895,6 +2913,18 @@ function buildBackupRow() {
 
   outer.appendChild(wrap);
 
+  // 가족/들러리가 방금 쓴 기록을 오너 전용 공유함에 전달한 결과 — 오너 본인에게는
+  // pushFittingToSharedPool이 항상 skipped라서 이 상태 자체가 안 생긴다
+  if (state.sharedPoolStatus) {
+    const shared = document.createElement('p');
+    shared.className = 'backup-note';
+    const whenShared = new Date(state.sharedPoolStatus.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+    shared.textContent = state.sharedPoolStatus.ok
+      ? `기록 작성자에게 전달 완료 (${whenShared})`
+      : `기록 작성자에게 전달 실패 (${whenShared}) — ${sharedPoolErrorMessage(state.sharedPoolStatus.code)}`;
+    outer.appendChild(shared);
+  }
+
   if (state.driveBackupStatus) {
     const status = document.createElement('p');
     status.className = 'backup-note';
@@ -2913,11 +2943,75 @@ function buildBackupRow() {
 // 만드는" 방식만 가능하다 — 그래서 실시간 동기화 대신 저장 시점 단위로 호출한다 (사용자 확인)
 const DRIVE_BACKUP_TITLE = '웨딩드레스 투어 기록 백업';
 
-async function getDriveHandle() {
+// claude.ai 아티팩트 뷰어 밖(로컬 파일 등)에서는 window.claude 자체가 없다 — 공통 가드.
+// 캐퍼빌리티 선언이 안 됐거나 뷰어가 거부해도 null로 수렴하게 한다
+async function useCapability(name) {
   if (!window.claude || typeof window.claude.use !== 'function') return null;
-  const mcp = await window.claude.use('mcp');
+  try {
+    return await window.claude.use(name);
+  } catch (e) {
+    return null;
+  }
+}
+
+async function getDriveHandle() {
+  const mcp = await useCapability('mcp');
   if (!mcp) return null;
   return mcp.server('Google Drive'); // 실패하면 McpError로 reject — 호출부에서 처리
+}
+
+// ── 가족/들러리 공유 제출함 (db 캐퍼빌리티) ──────────────────────────────────────
+// "오너만 전체를 모아볼 수 있으면 된다"는 요청에 맞춰, 기여자(가족/들러리)는 각자
+// fittings/<기여자id>/items/<fittingId>에만 쓰고 읽을 수 있고(서로 것도 못 봄),
+// 오너는 모든 경로를 다 볼 수 있다(db 규칙의 owner는 레벨 제한을 안 받음). 기여자 id
+// 목록은 오너가 알아야 공유함을 순회할 수 있어서, 같은 방식으로 fittings_index에
+// 각자 자기 id로 된 문서 하나씩만 남긴다 (캐퍼빌리티 선언의 db.rules와 짝을 이룬다)
+async function pushFittingToSharedPool(fitting) {
+  const user = await useCapability('user');
+  const db = await useCapability('db');
+  if (!user || !db) return { ok: false, code: 'unavailable', skipped: false };
+  if (await user.isOwner()) return { ok: true, skipped: true }; // 본인 기록은 이미 로컬에 있다
+  const myId = await user.id();
+  if (!myId) return { ok: false, code: 'signed_out', skipped: false };
+  try {
+    await db.doc(`fittings_index/${myId}`).set({ joinedAt: Date.now() });
+    await db.collection(`fittings/${myId}/items`).doc(fitting.id).set(fitting);
+    return { ok: true, skipped: false };
+  } catch (e) {
+    return { ok: false, code: (e && e.code) || 'error', skipped: false };
+  }
+}
+
+// 오너 전용 — 공유함에 쌓인 모든 기여자의 기록을 모은다
+async function collectSharedPoolFittings() {
+  const db = await useCapability('db');
+  if (!db) return [];
+  try {
+    const indexSnap = await db.collection('fittings_index').get();
+    const all = [];
+    for (const idxDoc of indexSnap.docs) {
+      const itemsSnap = await db.collection(`fittings/${idxDoc.id}/items`).get();
+      itemsSnap.docs.forEach((d) => { if (d.exists) all.push(d.data()); });
+    }
+    return all;
+  } catch (e) {
+    return [];
+  }
+}
+
+// 오너 전용 — 본인 로컬 기록 + 공유함 전체를 합쳐 구글 시트 내보내기용 목록을 만든다
+async function buildOwnerCombinedFittings() {
+  const shared = await collectSharedPoolFittings();
+  const existingIds = new Set(state.store.fittings.map((f) => f.id));
+  return state.store.fittings.concat(shared.filter((f) => f && f.id && !existingIds.has(f.id)));
+}
+
+function sharedPoolErrorMessage(code) {
+  switch (code) {
+    case 'unavailable': return 'claude.ai에서 이 링크를 열었을 때만 쓸 수 있어요.';
+    case 'signed_out': return 'claude.ai에 로그인하면 자동으로 전달돼요.';
+    default: return '전달 중 문제가 발생했어요.';
+  }
 }
 
 function driveErrorMessage(code) {
@@ -2968,7 +3062,7 @@ function buildBackupCsv(fittings) {
   return `﻿${lines.join('\r\n')}`;
 }
 
-async function backupToGoogleDrive() {
+async function backupToGoogleDrive(fittings) {
   let drive;
   try {
     drive = await getDriveHandle();
@@ -2978,7 +3072,7 @@ async function backupToGoogleDrive() {
   if (!drive) return { ok: false, code: 'unavailable' };
 
   try {
-    const csv = buildBackupCsv(state.store.fittings);
+    const csv = buildBackupCsv(fittings || state.store.fittings);
     const found = await drive.search_files({
       query: `title = '${DRIVE_BACKUP_TITLE}' and trashed = false`,
       excludeContentSnippets: true,
@@ -3098,7 +3192,10 @@ async function handleDriveBackupClick(btnEl) {
   const original = btnEl.textContent;
   btnEl.textContent = '백업 중…';
   btnEl.disabled = true;
-  const result = await backupToGoogleDrive();
+  const user = await useCapability('user');
+  const amOwner = user ? await user.isOwner() : false;
+  const fittings = amOwner ? await buildOwnerCombinedFittings() : state.store.fittings;
+  const result = await backupToGoogleDrive(fittings);
   state.driveBackupStatus = { ok: result.ok, code: result.code, at: Date.now() };
   btnEl.disabled = false;
   btnEl.textContent = result.ok ? '백업됨 ✓' : '백업 실패';
