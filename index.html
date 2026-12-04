@@ -2076,9 +2076,11 @@ async function runSavePointSync(justSavedFitting) {
 }
 
 function deleteFitting(id) {
+  const fitting = state.store.fittings.find((f) => f.id === id);
   state.store.fittings = state.store.fittings.filter((f) => f.id !== id);
   persistStore();
   render();
+  if (fitting) notifyDeletionToSheet(fitting);
 }
 
 // 텍스트/숫자 입력은 render()를 부르지 않는다 — innerHTML로 다시 그리면 입력 중이던
@@ -2706,11 +2708,6 @@ function buildListScreen() {
     return wrap;
   }
 
-  const note = document.createElement('p');
-  note.className = 'backup-note';
-  note.textContent = '기록을 저장할 때마다 구글 시트에 자동으로 백업돼요. 불안하면 아래 버튼으로 바로 백업/복원할 수 있어요.';
-  wrap.appendChild(note);
-
   wrap.appendChild(buildGroupedList());
   wrap.appendChild(buildBackupRow());
   return wrap;
@@ -2963,22 +2960,34 @@ async function getDriveHandle() {
 // 채워 넣으면 켜진다 (SPEC.md §5.6)
 const GAS_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbw3Ow9mXNQY8Iic762h-McQBTG-c3iN1NH3IpAwn7lHzoyoDTK_KZ_ittGqNoszCD9T/exec';
 
-async function submitFittingToSheet(fitting) {
+// GAS 웹앱은 브라우저의 CORS preflight(OPTIONS)를 제대로 못 받는 경우가 흔해서,
+// "단순 요청"으로 분류되는 text/plain + no-cors로 보낸다 — 응답 내용은 못 읽지만
+// (always opaque) 네트워크 자체는 끊김 없이 전달된다
+async function postToSheetWebhook(payload) {
   if (!GAS_WEBHOOK_URL) return { ok: false, code: 'not_configured' };
   try {
-    // GAS 웹앱은 브라우저의 CORS preflight(OPTIONS)를 제대로 못 받는 경우가 흔해서,
-    // "단순 요청"으로 분류되는 text/plain + no-cors로 보낸다 — 응답 내용은 못 읽지만
-    // (always opaque) 네트워크 자체는 끊김 없이 전달된다
     await fetch(GAS_WEBHOOK_URL, {
       method: 'POST',
       mode: 'no-cors',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(buildBackupRowValues(fitting)),
+      body: JSON.stringify(payload),
     });
     return { ok: true, unconfirmed: true };
   } catch (e) {
     return { ok: false, code: 'network_error' };
   }
+}
+
+// 같은 기록(id)을 다시 저장해도(수정 없이 열었다 나가기만 해도) 매번 새 행이
+// 쌓이던 문제 — GAS 쪽에서 _raw의 id로 기존 행을 찾아 덮어쓰게(upsert) 했다
+async function submitFittingToSheet(fitting) {
+  return postToSheetWebhook({ type: 'upsert', row: buildBackupRowValues(fitting) });
+}
+
+// 로컬에서 기록을 지워도 시트 행 자체는 지우지 않고 '상태' 칸에 표시만 한다
+// (영구 기록으로 남기되, 지워졌는지는 한눈에 보이게 — 사용자 확인)
+async function notifyDeletionToSheet(fitting) {
+  return postToSheetWebhook({ type: 'delete', id: fitting.id });
 }
 
 function sheetSubmitErrorMessage(code) {
@@ -3012,12 +3021,15 @@ function csvField(value) {
 // 사람이 읽는 칸(COMPARE_ROWS와 같은 항목) + AI 프롬프트 + 완전 복원용 _raw(JSON) 칸.
 // _raw가 있어서 한글 라벨 역매핑 없이도 "구글 시트에서 불러오기"가 원본 그대로 복원된다.
 // GAS 웹훅(submitFittingToSheet)도 같은 칸 구성을 그대로 쓴다 — 구글 드라이브 백업이든
-// Apps Script 웹훅이든 결국 같은 모양의 시트가 돼야 하므로 한 군데서만 정의한다
-const BACKUP_COLUMNS = ['매장명', '방문일', '드레스명', '가격', '별점', '실루엣', '넥라인', '소매',
+// Apps Script 웹훅이든 결국 같은 모양의 시트가 돼야 하므로 한 군데서만 정의한다.
+// '상태'는 맨 앞 칸 — 앱에서 기록을 지우면 GAS 쪽에서 이 칸에 "삭제됨"이라고 표시해준다
+// (시트에서 행 자체를 지우진 않는다 — 영구 기록 + 삭제 여부를 한눈에 보기 위해, 사용자 확인)
+const BACKUP_COLUMNS = ['상태', '매장명', '방문일', '드레스명', '가격', '별점', '실루엣', '넥라인', '소매',
   '스커트 원단', '보디스 원단', '소매 원단', '뒷모습', '트레인', '메모', 'AI 프롬프트', '_raw'];
 
-function buildBackupRowValues(f) {
+function buildBackupRowValues(f, status) {
   return [
+    status || '',
     f.shopName || '', f.visitedAt || '', f.dressName || '',
     f.priceKrw || '', f.rating ? '★'.repeat(f.rating) : '',
     LABEL.ko.silhouette[f.sketch.silhouette] || '',

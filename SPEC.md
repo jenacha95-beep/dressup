@@ -318,8 +318,9 @@ localStorage만으로는 불안하다는 피드백으로, JSON 파일 다운로�
 - **저장 시점 자동 백업**: 레코드 화면에서 "← 목록"으로 나갈 때(`backToList()`, 이미
   `persistStore()`를 호출하는 지점)마다 조용히 한 번 시도한다. 성공/실패와 무관하게
   알림창을 띄우지 않고, 목록 화면 하단에 "구글 시트 자동 백업 완료/실패 (시각)" 한 줄만 표시
-- **수동 버튼**: "지금 구글 시트에 백업" / "구글 시트에서 불러오기" 두 버튼을 JSON
-  내보내기/가져오기 옆에 둔다 (혹시 모를 때를 대비한 사용자 요청)
+- **수동 버튼**: "지금 구글 시트에 백업" / "구글 시트에서 불러오기" 두 버튼을 목록
+  화면 하단에 둔다 (혹시 모를 때를 대비한 사용자 요청). JSON 내보내기/가져오기는
+  이 기능들로 완전히 대체돼 실제로 안 쓰게 됐다는 사용자 확인으로 제거함(§5.3)
 - **파일**: 고정 제목 `'웨딩드레스 투어 기록 백업'`. 백업할 때마다 같은 제목의 기존 파일을
   찾아 휴지통으로 보내고(`search_files` → `trash_file`) 같은 제목으로 새로 만든다
   (`create_file`, `contentMimeType: 'text/csv'` → 구글이 자동으로 스프레드시트로 변환)
@@ -352,17 +353,29 @@ Script(GAS) 웹훅 방식으로 교체**했다 — `db`는 claude.ai 로그인 +
   안 켠 상태"와 "실패"를 구분해서, 비어있을 땐 목록 화면에 아무 줄도 안 띄운다)
 - **전송 방식**: 레코드 화면을 나갈 때(저장 시점)마다, 방금 쓴 기록 1건을 `BACKUP_COLUMNS`
   순서의 배열로 만들어(§5.5의 `buildBackupRowValues`와 완전히 같은 칸 구성 — `_raw` JSON
-  칸까지 포함) `fetch(GAS_WEBHOOK_URL, {method:'POST', mode:'no-cors', headers:
-  {'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(row)})`로 보낸다.
+  칸까지 포함) `{type: 'upsert', row}` 봉투에 담아 `fetch(GAS_WEBHOOK_URL, {method:'POST',
+  mode:'no-cors', headers: {'Content-Type':'text/plain;charset=utf-8'},
+  body: JSON.stringify(payload)})`로 보낸다 (`postToSheetWebhook` 공용 함수).
   `text/plain` + `no-cors`를 쓰는 이유: GAS 웹앱이 브라우저의 CORS preflight(OPTIONS)를
   제대로 못 받는 경우가 흔해서, 브라우저가 preflight 없이 보내는 "단순 요청" 조건에 맞춘다
+- **같은 기록을 다시 저장해도 행이 안 늘어난다(upsert)**: 처음엔 매번 `appendRow`만 해서,
+  같은 카드를 수정 없이 열었다 나가기만 해도(저장 시점은 매번 호출되므로) 똑같은 카드가
+  행만 계속 쌓이는 문제가 있었다(사용자가 실제 증상으로 확인). GAS 쪽에서 `_raw` 열의
+  JSON에 담긴 `id`로 기존 행을 찾아, 있으면 그 행을 통째로 덮어쓰고(`setValues`) 없으면
+  새로 추가한다(`findRowById`)
+- **기록을 앱에서 지우면 행을 지우지 않고 '상태' 칸에 표시만 한다**: 시트는 영구 기록으로
+  남기고 싶다는 사용자 확인으로, `deleteFitting()`이 로컬에서 지우기 직전에 지운 기록을
+  `{type: 'delete', id}`로 한 번 더 보내고, GAS는 그 id의 행을 찾아 맨 앞 **'상태'** 칸에
+  `"삭제됨"`이라고만 적는다(나머지 칸은 그대로 보존) — `notifyDeletionToSheet()`
 - **응답을 못 읽는 건 알고 가는 트레이드오프**: `no-cors` 모드라 실제로 시트에 잘
   들어갔는지는 클라이언트에서 확인이 안 된다 — `fetch`가 네트워크 레벨에서 안 끊기고
   끝나면 `{ok: true, unconfirmed: true}`로 간주한다. 틀려도 치명적이지 않다(본인 기기엔
   이미 저장돼 있어서 나중에 JSON으로라도 복구 가능)
-- **GAS 쪽 코드가 해야 할 일**: 요청 본문을 JSON.parse해서 배열로 받고, 시트가
-  비어있으면(`getLastRow() === 0`) `BACKUP_COLUMNS`와 똑같은 헤더 행을 먼저 쓴 뒤
-  `appendRow(values)`. 동시 제출 경합을 피하려면 `LockService`로 짧게 잠그고 쓴다
+- **GAS 쪽 코드(`gas-webhook.gs`)가 해야 할 일**: 요청 본문을 JSON.parse해서 `type`으로
+  분기 — `delete`면 `_raw`에서 id로 행을 찾아 '상태' 칸만 수정, 그 외(`upsert`)는 같은
+  방식으로 기존 행을 찾아 있으면 덮어쓰고 없으면 `appendRow`. 시트가 비어있으면
+  (`getLastRow() === 0`) `HEADER`(= 앱의 `BACKUP_COLUMNS`와 동일 순서) 행을 먼저 쓴다.
+  동시 제출 경합을 피하려면 `LockService`로 짧게 잠그고 쓴다
 - 목록 화면 하단에 "시트로 전송 완료/실패 (시각)" 한 줄로 결과를 보여준다. §5.5의 개인
   구글 드라이브 백업(이 기기 전용, 본인 계정)과는 완전히 별개로 둘 다 동작한다
 ---
