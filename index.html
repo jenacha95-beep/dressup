@@ -163,6 +163,10 @@
   }
   .field-row { display: flex; gap: 8px; }
   .field-row > .field-group { flex: 1; min-width: 0; }
+  /* 방문일은 날짜 하나만 들어가 매장명만큼 넓을 필요가 없다는 피드백으로 폭을 줄였다
+     (사용자 확인). flex 비율로만 줄이면 좁은 화면에서 날짜가 "12/04/202"처럼
+     마지막 글자가 잘려 보여서, 네이티브 date 입력이 안 잘리는 고정 폭으로 뒀다 */
+  .shop-info-row > .field-group:last-child { flex: 0 0 128px; }
   /* 드레스명 · 가격 · 별점을 한 줄에 — 드레스명에 폭을 더 주고 별점 드롭다운은 좁게 고정 */
   .dress-info-row > .field-group:first-child { flex: 1.6; }
   .dress-info-row > .rating-group { flex: 0 0 112px; }
@@ -2203,7 +2207,7 @@ function buildTextField(labelText, value, onInput, type) {
 
 function buildShopFields() {
   const row = document.createElement('div');
-  row.className = 'field-row';
+  row.className = 'field-row shop-info-row';
   row.appendChild(buildTextField('매장명', state.current.shopName, (v) => updateCurrentField('shopName', v)));
   row.appendChild(buildTextField('방문일', state.current.visitedAt, (v) => updateCurrentField('visitedAt', v), 'date'));
   return row;
