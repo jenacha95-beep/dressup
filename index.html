@@ -170,7 +170,10 @@
   /* 드레스명 · 가격 · 별점을 한 줄에 — 드레스명에 폭을 더 주고 별점 드롭다운은 좁게 고정 */
   .dress-info-row > .field-group:first-child { flex: 1.6; }
   .dress-info-row > .rating-group { flex: 0 0 112px; }
-  .rating-group select { padding: 8px 4px 8px 8px; letter-spacing: -1px; }
+  /* width:100%(상속 규칙)를 사파리가 select에서는 잘 안 지켜서, 부모 flex-basis(112px)와
+     똑같은 절대 픽셀 값을 select 자체에도 박아준다 — 아이폰에서 별점 칸이 실제
+     칸 너비보다 내용(글자+화살표) 크기만큼만 좁게 그려지는 문제가 있었다(사용자 확인) */
+  .rating-group select { width: 112px; padding: 8px 4px 8px 8px; letter-spacing: -1px; }
   input[type="text"], input[type="date"], input[type="number"], textarea, select {
     width: 100%;
     font-size: 14px;
