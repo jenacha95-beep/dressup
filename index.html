@@ -463,6 +463,10 @@
     max-width: 340px;
   }
   .modal-title { font-family: var(--font-serif); font-size: 16px; font-weight: 700; margin-bottom: 12px; }
+  .help-box { max-width: 420px; max-height: calc(100vh - 40px); overflow-y: auto; }
+  .help-section-title { font-weight: 700; font-size: 14px; margin: 14px 0 4px; }
+  .help-section-title:first-of-type { margin-top: 0; }
+  .help-section-body { font-size: 13px; line-height: 1.5; margin: 0 0 6px; opacity: 0.9; }
   .modal-checkbox-row {
     display: flex;
     align-items: center;
@@ -1987,6 +1991,7 @@ let state = {
   compareSelection: [], // 비교 선택된 fitting id, 최대 3개
   shared: null, // URL 해시로 들어온 읽기 전용 공유 데이터 { items: [...] }
   shareDialog: null, // 공유 링크 다이얼로그 열림 상태 { mode, fittingIds, includeShopName, ... }
+  helpOpen: false, // 사용법 모달 열림 상태
   aiSheet: null, // AI 이미지 시트 열림 상태 { text, base, refined, refining }
   driveBackupStatus: null, // 구글 시트 자동 백업 결과 { ok, code, at } — 목록 화면 하단에 표시
   sheetSubmitStatus: null, // GAS 웹훅으로 보낸 결과 { ok, code, at } — 목록 화면 하단에 표시
@@ -2137,6 +2142,9 @@ function render() {
   }
   if (state.shareDialog) {
     app.appendChild(buildShareDialog());
+  }
+  if (state.helpOpen) {
+    app.appendChild(buildHelpDialog());
   }
 
   const newScrollPane = app.querySelector('.scroll-pane');
@@ -2743,6 +2751,13 @@ function buildListTopBar() {
     confirmBtn.addEventListener('click', openCompareScreen);
     actions.appendChild(confirmBtn);
   } else {
+    const helpBtn = document.createElement('button');
+    helpBtn.type = 'button';
+    helpBtn.className = 'btn';
+    helpBtn.textContent = '사용법';
+    helpBtn.addEventListener('click', () => { state.helpOpen = true; render(); });
+    actions.appendChild(helpBtn);
+
     if (state.store.fittings.length >= 2) {
       const compareBtn = document.createElement('button');
       compareBtn.type = 'button';
@@ -4126,6 +4141,100 @@ function renderShareLink(fittingIds, linkBox) {
     shareBtn.addEventListener('click', () => navigator.share({ url }));
     linkBox.appendChild(shareBtn);
   }
+}
+
+// ── 사용법 모달 (SPEC.md §6.5) — 목록 화면 상단 "사용법" 버튼으로 연다 ─────────
+// 코드/기술 용어 없이, 기능을 어떻게 쓰는지만 설명한다 (사용자 요청)
+const HELP_SECTIONS = [
+  {
+    title: '1. 드레스 기록하기',
+    body: [
+      '"+ 새 기록" 버튼을 누르면 새 드레스를 기록할 수 있어요.',
+      '실루엣·넥라인·소매·원단·장식(오버레이)·뒷모습·트레인을 칩을 눌러 고르면 위쪽 스케치에 바로 반영돼요.',
+      '매장명·방문일·드레스명·가격·별점도 같이 적어두면 나중에 비교할 때 훨씬 편해요.',
+      '메모칸에는 핏이나 느낀 점을 자유롭게 남겨두세요.',
+    ],
+  },
+  {
+    title: '2. 여러 벌 비교하기',
+    body: [
+      '목록 화면에서 "비교하기"를 누르고 최대 3벌을 고르면 나란히 비교할 수 있어요.',
+      '서로 다른 항목만 눈에 띄게 강조해서 보여줘요.',
+    ],
+  },
+  {
+    title: '3. AI로 사진처럼 보기',
+    body: [
+      '기록 화면의 "AI 이미지" 버튼을 누르면, 지금 고른 내용을 바탕으로 이미지 생성 AI용 설명 문장이 만들어져요.',
+      '이걸 복사해서 미드저니·달리 같은 이미지 생성 서비스에 붙여넣으면, 실제 사진처럼 드레스를 미리 볼 수 있어요.',
+    ],
+  },
+  {
+    title: '4. 기록 공유/저장하기',
+    body: [
+      '"공유" 버튼으로 다른 사람이 보기만 할 수 있는 링크를 만들 수 있어요.',
+      '"이미지 복사"로 스케치를 이미지 파일처럼 복사해 전달할 수도 있어요.',
+    ],
+  },
+  {
+    title: '5. 구글 시트로 백업하기',
+    body: [
+      '기록을 저장할 때마다 자동으로 구글 시트에 백업돼요.',
+      '불안하면 목록 화면 하단의 "지금 구글 시트에 백업" / "구글 시트에서 불러오기" 버튼으로 바로 백업하거나 복원할 수 있어요.',
+    ],
+  },
+  {
+    title: '6. 가족·들러리와 같이 기록하기',
+    body: [
+      '이 링크를 같이 간 가족이나 들러리에게 공유하면, 그분들이 각자 기록한 내용도 로그인 없이 자동으로 한 곳(구글 시트)에 모여요.',
+    ],
+  },
+  {
+    title: '7. 기록 삭제하기',
+    body: [
+      '목록에서 각 항목 오른쪽의 "삭제" 버튼을 누르면 지울 수 있어요. 실수 방지를 위해 확인 한 번을 더 거쳐요.',
+    ],
+  },
+];
+
+function buildHelpDialog() {
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) { state.helpOpen = false; render(); } });
+
+  const box = document.createElement('div');
+  box.className = 'modal-box help-box';
+
+  const title = document.createElement('div');
+  title.className = 'modal-title';
+  title.textContent = '사용법';
+  box.appendChild(title);
+
+  HELP_SECTIONS.forEach(({ title: sectionTitle, body }) => {
+    const h = document.createElement('div');
+    h.className = 'help-section-title';
+    h.textContent = sectionTitle;
+    box.appendChild(h);
+    body.forEach((line) => {
+      const p = document.createElement('p');
+      p.className = 'help-section-body';
+      p.textContent = line;
+      box.appendChild(p);
+    });
+  });
+
+  const actions = document.createElement('div');
+  actions.className = 'modal-actions';
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'btn primary';
+  closeBtn.textContent = '닫기';
+  closeBtn.addEventListener('click', () => { state.helpOpen = false; render(); });
+  actions.appendChild(closeBtn);
+  box.appendChild(actions);
+
+  overlay.appendChild(box);
+  return overlay;
 }
 
 // 공유 전 포함 항목 선택 (SPEC.md §5.2) — 단일 공유는 코드만 담겨 토글할 항목이 없다
