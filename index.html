@@ -266,7 +266,10 @@
     background: var(--g);
     padding: 9px 14px;
   }
-  .record-group-body { padding: 2px 12px 12px; }
+  /* 그룹 카드 안쪽 좌우 여백이 컸어서(12px) 카드 바깥쪽(필드 입력칸과 같은 폭)보다
+     칩 영역이 눈에 띄게 좁아 보였다 — 스크롤하다 이 경계를 지날 때 폭이 들쑥날쑥해
+     보인다는 피드백(사용자 확인)으로 좌우 여백을 줄여 필드 입력칸 폭에 더 가깝게 맞췄다 */
+  .record-group-body { padding: 2px 6px 12px; }
   .record-group .section-title { display: flex; align-items: center; gap: 6px; }
   .record-group .section-title::before {
     content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--g-strong); flex-shrink: 0;
@@ -2877,23 +2880,12 @@ function buildDeleteMenu(id) {
   return menu;
 }
 
-// ── JSON 백업 (SPEC.md §5.3) + 구글 시트 백업 (SPEC.md §5.5) ──────────────
+// ── 구글 시트 백업 (SPEC.md §5.5, §5.6) ──────────────────────────────────
 function buildBackupRow() {
   const outer = document.createElement('div');
 
   const wrap = document.createElement('div');
   wrap.className = 'backup-row';
-
-  const importLabel = document.createElement('label');
-  importLabel.className = 'btn';
-  importLabel.textContent = 'JSON 가져오기';
-  const importInput = document.createElement('input');
-  importInput.type = 'file';
-  importInput.accept = 'application/json';
-  importInput.style.display = 'none';
-  importInput.addEventListener('change', (e) => importJson(e.target.files[0]));
-  importLabel.appendChild(importInput);
-  wrap.appendChild(importLabel);
 
   const driveBackupBtn = document.createElement('button');
   driveBackupBtn.type = 'button';
@@ -3220,26 +3212,6 @@ async function saveFile(filename, blob) {
   a.click();
   URL.revokeObjectURL(url);
   return true;
-}
-
-// 기존 데이터와 병합하되 id 중복은 건너뛴다 (SPEC.md §5.3)
-function importJson(file) {
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try {
-      const incoming = JSON.parse(reader.result);
-      const existingIds = new Set(state.store.fittings.map((f) => f.id));
-      const merged = (incoming.fittings || []).filter((f) => !existingIds.has(f.id));
-      merged.forEach((f) => { ensureTextureRef(f.sketch); ensureMaterialOverlay(f.sketch); ensureOverlayArrays(f.sketch); ensureDensity(f.sketch); });
-      state.store.fittings = state.store.fittings.concat(merged);
-      persistStore();
-      render();
-    } catch (e) {
-      alert('JSON 파일을 읽을 수 없습니다.');
-    }
-  };
-  reader.readAsText(file);
 }
 
 // ── 비교 화면 (SPEC.md §6.4) — 이 앱의 존재 이유이므로 여기에 가장 공을 들인다 ─────
